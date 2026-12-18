@@ -1,0 +1,10 @@
+maude tool: 'maude'
+ checking version: 3.5.1. OK.
+ checking installation: OK.
+[Theory EndpointScope] Theory loaded
+[Theory EndpointScope] Theory translated
+[Theory EndpointScope] Derivation checks started
+[Theory EndpointScope] Derivation checks ended
+[Theory EndpointScope] Theory closed
+[Saturating Sources] Step 1 (Max 5)
+[Saturating Sources] Done

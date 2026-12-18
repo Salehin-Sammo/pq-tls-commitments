@@ -1,0 +1,768 @@
+theory SharedKeyCredentialMatrix
+
+begin
+
+// Function signature and definition of the equational theory E
+
+functions: fst/1, h/1, pair/2, pk/1, sign/2, snd/1, true/0, verify/3
+equations:
+    fst(<x.1, x.2>) = x.1,
+    snd(<x.1, x.2>) = x.2,
+    verify(sign(x.1, x.2), x.1, pk(x.2)) = true
+
+rule (modulo E) Setup:
+   [ Fr( ~kx ), Fr( ~km ), Fr( ~kee ), Fr( ~sib ) ]
+  --[
+  Setup( ), ProtocolKeys( ~kx, ~km, ~kee ), KeyRole( 'x509-issuer', ~kx ),
+  KeyRole( 'mtc-cosigner', ~km ), KeyRole( 'end-entity', ~kee )
+  ]->
+   [
+   !X509IssuerSk( 'x509-issuer', ~kx ),
+   !X509IssuerPk( 'x509-issuer', pk(~kx) ),
+   !MTCCosignerSk( 'mtc-cosigner', ~km ),
+   !MTCCosignerPk( 'mtc-cosigner', pk(~km) ), !EESk( 'server', ~kee ),
+   !EEPk( 'server', pk(~kee) ), !Sibling( ~sib ), Out( pk(~kx) ),
+   Out( pk(~km) ), Out( pk(~kee) ), Out( ~sib ), IssueX509( ), IssueMTC( ),
+   !Family( 'x509', 'x509' ), !Family( 'mtc-cosigned', 'mtc' ),
+   !Family( 'mtc-subtree', 'mtc' ), Present( 'x509' ),
+   Present( 'mtc-cosigned' ), Present( 'mtc-subtree' ), Slot( 'x509', '1' ),
+   Slot( 'x509', '2' ), Slot( 'mtc-cosigned', '1' ),
+   Slot( 'mtc-cosigned', '2' ), Slot( 'mtc-subtree', '1' ),
+   Slot( 'mtc-subtree', '2' )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+restriction setup_once:
+  "∀ #i #j. ((Setup( ) @ #i) ∧ (Setup( ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ #i #j. ((Setup( ) @ #i) ∧ (Setup( ) @ #j)) ⇒ (#i = #j)"
+  */
+
+restriction protocol_key_roles_are_distinct:
+  "∀ kx km kee #i.
+    (ProtocolKeys( kx, km, kee ) @ #i) ⇒
+    (((¬(kx = km)) ∧ (¬(kx = kee))) ∧ (¬(km = kee)))"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ kx km kee #i.
+    (ProtocolKeys( kx, km, kee ) @ #i) ⇒
+    (((¬(kx = km)) ∧ (¬(kx = kee))) ∧ (¬(km = kee)))"
+  */
+
+rule (modulo E) Leak_MTC_Cosigner_After_Install:
+   [ !MTCCosignerSk( 'mtc-cosigner', k ), !InstalledRoot( 'client', root ) ]
+  --[ ClassicalCompromise( 'mtc-cosigner' ) ]->
+   [ Out( k ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Leak_End_Entity:
+   [ !EESk( 'server', k ) ]
+  --[ ClassicalCompromise( 'end-entity' ) ]->
+   [ Out( k ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction compromise_once:
+  "∀ role #i #j.
+    ((ClassicalCompromise( role ) @ #i) ∧
+     (ClassicalCompromise( role ) @ #j)) ⇒
+    (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ role #i #j.
+    ((ClassicalCompromise( role ) @ #i) ∧
+     (ClassicalCompromise( role ) @ #j)) ⇒
+    (#i = #j)"
+  */
+
+rule (modulo E) Issue_X509:
+   [
+   IssueX509( ), !X509IssuerSk( 'x509-issuer', ~kx ),
+   !EESk( 'server', ~kee )
+   ]
+  --[ CredentialIssued( 'x509', pk(~kee) ) ]->
+   [
+   !ServerCredential( 'x509',
+                      <'CERT', 'x509', 
+                       <'x509-tbs', 'x509', 'server', pk(~kee), 'x509-issuer'>, 
+                       sign(<'x509-tbs', 'x509', 'server', pk(~kee), 'x509-issuer'>, ~kx)>,
+                      <'x509-tbs', 'x509', 'server', pk(~kee), 'x509-issuer'>, pk(~kee)
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Issue_MTC:
+   [
+   IssueMTC( ), !MTCCosignerSk( 'mtc-cosigner', ~km ),
+   !EESk( 'server', ~kee ), !Sibling( ~sib )
+   ]
+  --[ CredentialIssued( 'mtc', pk(~kee) ) ]->
+   [
+   !ServerCredential( 'mtc-cosigned',
+                      <'CERT', 'mtc', 
+                       <'mtc-tbs', 'mtc', 'server', pk(~kee), 'mtc-cosigner', 'id-alg-mtcProof'
+                       >, 
+                       ~sib, 
+                       sign(<'id-alg-mtcProof', 'mtc-cosigner', 
+                             h(<'node', 
+                                h(<'leaf', 'mtc-tbs', 'mtc', 'server', pk(~kee), 'mtc-cosigner', 
+                                   'id-alg-mtcProof'>), 
+                                ~sib>)
+                            >,
+                            ~km)
+                      >,
+                      <'mtc-tbs', 'mtc', 'server', pk(~kee), 'mtc-cosigner', 'id-alg-mtcProof'
+                      >,
+                      pk(~kee)
+   ),
+   !ServerCredential( 'mtc-subtree',
+                      <'CERT', 'mtc', 
+                       <'mtc-tbs', 'mtc', 'server', pk(~kee), 'mtc-cosigner', 'id-alg-mtcProof'
+                       >, 
+                       ~sib, 
+                       sign(<'id-alg-mtcProof', 'mtc-cosigner', 
+                             h(<'node', 
+                                h(<'leaf', 'mtc-tbs', 'mtc', 'server', pk(~kee), 'mtc-cosigner', 
+                                   'id-alg-mtcProof'>), 
+                                ~sib>)
+                            >,
+                            ~km)
+                      >,
+                      <'mtc-tbs', 'mtc', 'server', pk(~kee), 'mtc-cosigner', 'id-alg-mtcProof'
+                      >,
+                      pk(~kee)
+   ),
+   InstallRoot( <'mtc-tbs', 'mtc', 'server', pk(~kee), 'mtc-cosigner', 
+                 'id-alg-mtcProof'>,
+                ~sib
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Authenticate_And_Install_Root:
+   [ InstallRoot( tbs, sib ) ]
+  --[
+  AuthenticRootInstalled( 'client', 'mtc-cosigner',
+                          h(<'node', h(<'leaf', tbs>), sib>)
+  )
+  ]->
+   [ !InstalledRoot( 'client', h(<'node', h(<'leaf', tbs>), sib>) ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Client_Start:
+   [ Slot( path, slot ), !Family( path, family ), Fr( ~n ) ]
+  --[ ClientStarted( path, slot, ~n ) ]->
+   [
+   Out( <'CH', family, ~n, 'credential-context', family> ),
+   St_Wait( path, ~n, <'credential-context', family> )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+restriction required_paths_only:
+  "∀ path slot n #i.
+    (ClientStarted( path, slot, n ) @ #i) ⇒
+    (((path = 'x509') ∨ (path = 'mtc-cosigned')) ∨ (path = 'mtc-subtree'))"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ path slot n #i.
+    (ClientStarted( path, slot, n ) @ #i) ⇒
+    (((path = 'x509') ∨ (path = 'mtc-cosigned')) ∨ (path = 'mtc-subtree'))"
+  */
+
+rule (modulo E) Server_Response:
+   [
+   Present( path ), !Family( path, family ), In( <'CH', family, n, adv> ),
+   !ServerCredential( path, cert, tbs, pkee ), !EESk( 'server', ~kee )
+   ]
+  --[
+  CertificatePresented( path ),
+  ServerResponse( path, 'server', n, adv, tbs, pkee )
+  ]->
+   [
+   Out( cert ),
+   Out( <'CV', family, sign(<'CV', 'server', n, adv, tbs>, ~kee)> )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+restriction certificate_once_per_path:
+  "∀ path #i #j.
+    ((CertificatePresented( path ) @ #i) ∧
+     (CertificatePresented( path ) @ #j)) ⇒
+    (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ path #i #j.
+    ((CertificatePresented( path ) @ #i) ∧
+     (CertificatePresented( path ) @ #j)) ⇒
+    (#i = #j)"
+  */
+
+rule (modulo E) Client_X509_Cert:
+   [
+   St_Wait( 'x509', n, adv ),
+   In( <'CERT', 'x509', 
+        <'x509-tbs', 'x509', 'server', pkee, 'x509-issuer'>, certsig>
+   ),
+   !X509IssuerPk( 'x509-issuer', pkx )
+   ]
+  --[
+  Eq( verify(certsig, <'x509-tbs', 'x509', 'server', pkee, 'x509-issuer'>,
+             pkx),
+      true
+  )
+  ]->
+   [
+   St_CV( 'x509', n, adv,
+          <'x509-tbs', 'x509', 'server', pkee, 'x509-issuer'>, pkee
+   )
+   ]
+
+  /*
+  rule (modulo AC) Client_X509_Cert:
+     [
+     St_Wait( 'x509', n, adv ),
+     In( <'CERT', 'x509', 
+          <'x509-tbs', 'x509', 'server', pkee, 'x509-issuer'>, certsig>
+     ),
+     !X509IssuerPk( 'x509-issuer', pkx )
+     ]
+    --[ Eq( z, true ) ]->
+     [
+     St_CV( 'x509', n, adv,
+            <'x509-tbs', 'x509', 'server', pkee, 'x509-issuer'>, pkee
+     )
+     ]
+    variants (modulo AC)
+    1. certsig
+             = certsig.16
+       pkee  = pkee.18
+       pkx   = pkx.19
+       z     = verify(certsig.16,
+                      <'x509-tbs', 'x509', 'server', pkee.18, 'x509-issuer'>, pkx.19)
+    
+    2. certsig
+             = sign(<'x509-tbs', 'x509', 'server', pkee.46, 'x509-issuer'>, x.87)
+       pkee  = pkee.46
+       pkx   = pk(x.87)
+       z     = true
+  */
+
+rule (modulo E) Client_MTC_Cosigned:
+   [
+   St_Wait( 'mtc-cosigned', n, adv ),
+   In( <'CERT', 'mtc', 
+        <'mtc-tbs', 'mtc', 'server', pkee, 'mtc-cosigner', 'id-alg-mtcProof'>, 
+        sib, cosig>
+   ),
+   !MTCCosignerPk( 'mtc-cosigner', pkm )
+   ]
+  --[
+  Eq( verify(cosig,
+             <'id-alg-mtcProof', 'mtc-cosigner', 
+              h(<'node', 
+                 h(<'leaf', 'mtc-tbs', 'mtc', 'server', pkee, 'mtc-cosigner', 
+                    'id-alg-mtcProof'>), 
+                 sib>)
+             >,
+             pkm),
+      true
+  )
+  ]->
+   [
+   St_CV( 'mtc-cosigned', n, adv,
+          <'mtc-tbs', 'mtc', 'server', pkee, 'mtc-cosigner', 'id-alg-mtcProof'>,
+          pkee
+   )
+   ]
+
+  /*
+  rule (modulo AC) Client_MTC_Cosigned:
+     [
+     St_Wait( 'mtc-cosigned', n, adv ),
+     In( <'CERT', 'mtc', 
+          <'mtc-tbs', 'mtc', 'server', pkee, 'mtc-cosigner', 'id-alg-mtcProof'>, 
+          sib, cosig>
+     ),
+     !MTCCosignerPk( 'mtc-cosigner', pkm )
+     ]
+    --[ Eq( z, true ) ]->
+     [
+     St_CV( 'mtc-cosigned', n, adv,
+            <'mtc-tbs', 'mtc', 'server', pkee, 'mtc-cosigner', 'id-alg-mtcProof'>,
+            pkee
+     )
+     ]
+    variants (modulo AC)
+    1. cosig = cosig.20
+       pkee  = pkee.22
+       pkm   = pkm.23
+       sib   = sib.24
+       z     = verify(cosig.20,
+                      <'id-alg-mtcProof', 'mtc-cosigner', 
+                       h(<'node', 
+                          h(<'leaf', 'mtc-tbs', 'mtc', 'server', pkee.22, 'mtc-cosigner', 
+                             'id-alg-mtcProof'>), 
+                          sib.24>)
+                      >,
+                      pkm.23)
+    
+    2. cosig = sign(<'id-alg-mtcProof', 'mtc-cosigner', 
+                     h(<'node', 
+                        h(<'leaf', 'mtc-tbs', 'mtc', 'server', pkee.84, 'mtc-cosigner', 
+                           'id-alg-mtcProof'>), 
+                        sib.86>)
+                    >,
+                    x.163)
+       pkee  = pkee.84
+       pkm   = pk(x.163)
+       sib   = sib.86
+       z     = true
+  */
+
+rule (modulo E) Client_MTC_Subtree:
+   [
+   St_Wait( 'mtc-subtree', n, adv ),
+   In( <'CERT', 'mtc', 
+        <'mtc-tbs', 'mtc', 'server', pkee, 'mtc-cosigner', 'id-alg-mtcProof'>, 
+        sib, cosig>
+   ),
+   !InstalledRoot( 'client', root )
+   ]
+  --[
+  Eq( h(<'node', 
+         h(<'leaf', 'mtc-tbs', 'mtc', 'server', pkee, 'mtc-cosigner', 
+            'id-alg-mtcProof'>), 
+         sib>),
+      root
+  )
+  ]->
+   [
+   St_CV( 'mtc-subtree', n, adv,
+          <'mtc-tbs', 'mtc', 'server', pkee, 'mtc-cosigner', 'id-alg-mtcProof'>,
+          pkee
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Client_CV:
+   [
+   St_CV( path, n, adv, tbs, pkee ), !Family( path, family ),
+   In( <'CV', family, sig> )
+   ]
+  --[
+  Eq( verify(sig, <'CV', 'server', n, adv, tbs>, pkee), true ),
+  CredentialAccepted( path, 'client', 'server', n, adv, tbs, pkee )
+  ]->
+   [ ]
+
+  /*
+  rule (modulo AC) Client_CV:
+     [
+     St_CV( path, n, adv, tbs, pkee ), !Family( path, family ),
+     In( <'CV', family, sig> )
+     ]
+    --[
+    Eq( z, true ),
+    CredentialAccepted( path, 'client', 'server', n, adv, tbs, pkee )
+    ]->
+     [ ]
+    variants (modulo AC)
+    1. adv   = adv.17
+       n     = n.19
+       pkee  = pkee.21
+       sig   = sig.22
+       tbs   = tbs.23
+       z     = verify(sig.22, <'CV', 'server', n.19, adv.17, tbs.23>, pkee.21)
+    
+    2. adv   = adv.37
+       n     = n.39
+       pkee  = pk(x.72)
+       sig   = sign(<'CV', 'server', n.39, adv.37, tbs.43>, x.72)
+       tbs   = tbs.43
+       z     = true
+  */
+
+restriction equality:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  */
+
+lemma pq_x509_injective_agreement:
+  all-traces
+  "∀ n adv tbs pkee #i.
+    (CredentialAccepted( 'x509', 'client', 'server', n, adv, tbs, pkee
+     ) @ #i) ⇒
+    ((∃ source_path #j.
+       (ServerResponse( source_path, 'server', n, adv, tbs, pkee ) @ #j) ∧
+       (#j < #i)) ∧
+     (∀ path2 adv2 tbs2 pkee2 #i2.
+       (CredentialAccepted( path2, 'client', 'server', n, adv2, tbs2, pkee2
+        ) @ #i2) ⇒
+       (#i2 = #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ n adv tbs pkee #i.
+  (CredentialAccepted( 'x509', 'client', 'server', n, adv, tbs, pkee
+   ) @ #i)
+ ∧
+  ((∀ source_path #j.
+     (ServerResponse( source_path, 'server', n, adv, tbs, pkee ) @ #j)
+    ⇒
+     ¬(#j < #i)) ∨
+   (∃ path2 adv2 tbs2 pkee2 #i2.
+     (CredentialAccepted( path2, 'client', 'server', n, adv2, tbs2, pkee2
+      ) @ #i2)
+    ∧
+     ¬(#i2 = #i)))"
+*/
+simplify
+solve( (∀ source_path #j.
+         (ServerResponse( source_path, 'server', n, adv, tbs, pk(x) ) @ #j)
+        ⇒
+         ¬(#j < #i))  ∥
+       (∃ path2 adv2 tbs2 pkee2 #i2.
+         (CredentialAccepted( path2, 'client', 'server', n, adv2, tbs2, pkee2
+          ) @ #i2)
+        ∧
+         ¬(#i2 = #i)) )
+  case case_1
+  solve( St_CV( 'x509', n, adv, tbs, pk(x) ) ▶₀ #i )
+    case Client_X509_Cert_case_1
+    solve( !Family( 'x509', family ) ▶₁ #i )
+      case Setup
+      solve( !KU( sign(<'CV', 'server', ~n, <'credential-context', 'x509'>, 
+                        'x509-tbs', 'x509', 'server', pk(x), 'x509-issuer'>,
+                       x)
+             ) @ #vk.6 )
+        case c_sign
+        solve( !KU( sign(<'x509-tbs', 'x509', 'server', pk(x), 'x509-issuer'>,
+                         ~kx)
+               ) @ #vk.21 )
+          case Server_Response
+          solve( !KU( ~kee ) @ #vk.24 )
+            case Leak_End_Entity
+            solve( !KU( ~n ) @ #vk.26 )
+              case Client_Start
+              solve( !KU( pk(~kee) ) @ #vk.25 )
+                case Server_Response_case_1
+                SOLVED // trace found
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma pq_mtc_cosigned_injective_agreement:
+  all-traces
+  "∀ n adv tbs pkee #i.
+    (CredentialAccepted( 'mtc-cosigned', 'client', 'server', n, adv, tbs,
+                         pkee
+     ) @ #i) ⇒
+    ((∃ source_path #j.
+       (ServerResponse( source_path, 'server', n, adv, tbs, pkee ) @ #j) ∧
+       (#j < #i)) ∧
+     (∀ path2 adv2 tbs2 pkee2 #i2.
+       (CredentialAccepted( path2, 'client', 'server', n, adv2, tbs2, pkee2
+        ) @ #i2) ⇒
+       (#i2 = #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ n adv tbs pkee #i.
+  (CredentialAccepted( 'mtc-cosigned', 'client', 'server', n, adv, tbs,
+                       pkee
+   ) @ #i)
+ ∧
+  ((∀ source_path #j.
+     (ServerResponse( source_path, 'server', n, adv, tbs, pkee ) @ #j)
+    ⇒
+     ¬(#j < #i)) ∨
+   (∃ path2 adv2 tbs2 pkee2 #i2.
+     (CredentialAccepted( path2, 'client', 'server', n, adv2, tbs2, pkee2
+      ) @ #i2)
+    ∧
+     ¬(#i2 = #i)))"
+*/
+simplify
+solve( (∀ source_path #j.
+         (ServerResponse( source_path, 'server', n, adv, tbs, pk(x) ) @ #j)
+        ⇒
+         ¬(#j < #i))  ∥
+       (∃ path2 adv2 tbs2 pkee2 #i2.
+         (CredentialAccepted( path2, 'client', 'server', n, adv2, tbs2, pkee2
+          ) @ #i2)
+        ∧
+         ¬(#i2 = #i)) )
+  case case_1
+  solve( St_CV( 'mtc-cosigned', n, adv, tbs, pk(x) ) ▶₀ #i )
+    case Client_MTC_Cosigned_case_1
+    solve( !Family( 'mtc-cosigned', family ) ▶₁ #i )
+      case Setup
+      solve( !KU( sign(<'CV', 'server', ~n, <'credential-context', 'mtc'>, 
+                        'mtc-tbs', 'mtc', 'server', pk(x), 'mtc-cosigner', 'id-alg-mtcProof'>,
+                       x)
+             ) @ #vk.6 )
+        case c_sign
+        solve( !KU( sign(<'id-alg-mtcProof', 'mtc-cosigner', 
+                          h(<'node', 
+                             h(<'leaf', 'mtc-tbs', 'mtc', 'server', pk(x), 'mtc-cosigner', 
+                                'id-alg-mtcProof'>), 
+                             sib>)
+                         >,
+                         ~km)
+               ) @ #vk.25 )
+          case Server_Response_case_1
+          solve( !KU( ~kee ) @ #vk.28 )
+            case Leak_End_Entity
+            solve( !KU( ~n ) @ #vk.30 )
+              case Client_Start
+              solve( !KU( ~sib ) @ #vk.30 )
+                case Server_Response
+                solve( !KU( pk(~kee) ) @ #vk.27 )
+                  case Server_Response_case_1
+                  SOLVED // trace found
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma pq_mtc_subtree_injective_agreement:
+  all-traces
+  "∀ n adv tbs pkee #i.
+    (CredentialAccepted( 'mtc-subtree', 'client', 'server', n, adv, tbs, pkee
+     ) @ #i) ⇒
+    ((∃ source_path #j.
+       (ServerResponse( source_path, 'server', n, adv, tbs, pkee ) @ #j) ∧
+       (#j < #i)) ∧
+     (∀ path2 adv2 tbs2 pkee2 #i2.
+       (CredentialAccepted( path2, 'client', 'server', n, adv2, tbs2, pkee2
+        ) @ #i2) ⇒
+       (#i2 = #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ n adv tbs pkee #i.
+  (CredentialAccepted( 'mtc-subtree', 'client', 'server', n, adv, tbs, pkee
+   ) @ #i)
+ ∧
+  ((∀ source_path #j.
+     (ServerResponse( source_path, 'server', n, adv, tbs, pkee ) @ #j)
+    ⇒
+     ¬(#j < #i)) ∨
+   (∃ path2 adv2 tbs2 pkee2 #i2.
+     (CredentialAccepted( path2, 'client', 'server', n, adv2, tbs2, pkee2
+      ) @ #i2)
+    ∧
+     ¬(#i2 = #i)))"
+*/
+simplify
+solve( (∀ source_path #j.
+         (ServerResponse( source_path, 'server', n, adv, tbs, pk(x) ) @ #j)
+        ⇒
+         ¬(#j < #i))  ∥
+       (∃ path2 adv2 tbs2 pkee2 #i2.
+         (CredentialAccepted( path2, 'client', 'server', n, adv2, tbs2, pkee2
+          ) @ #i2)
+        ∧
+         ¬(#i2 = #i)) )
+  case case_1
+  solve( St_CV( 'mtc-subtree', n, adv, tbs, pk(x) ) ▶₀ #i )
+    case Client_MTC_Subtree_case_1
+    solve( !Family( 'mtc-subtree', family ) ▶₁ #i )
+      case Setup
+      solve( !KU( sign(<'CV', 'server', ~n, <'credential-context', 'mtc'>, 
+                        'mtc-tbs', 'mtc', 'server', pk(~kee), 'mtc-cosigner', 'id-alg-mtcProof'>,
+                       ~kee)
+             ) @ #vk.6 )
+        case c_sign
+        solve( !KU( ~kee ) @ #vk.26 )
+          case Leak_End_Entity
+          solve( !KU( ~sib ) @ #vk.26 )
+            case Server_Response_case_1
+            solve( !KU( ~n ) @ #vk.29 )
+              case Client_Start
+              solve( !KU( pk(~kee) ) @ #vk.26 )
+                case Server_Response_case_1
+                SOLVED // trace found
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma pq_x509_reachable:
+  exists-trace
+  "∃ n adv tbs pkee #i.
+    CredentialAccepted( 'x509', 'client', 'server', n, adv, tbs, pkee ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ n adv tbs pkee #i.
+  (CredentialAccepted( 'x509', 'client', 'server', n, adv, tbs, pkee
+   ) @ #i)"
+*/
+simplify
+solve( St_CV( 'x509', n, adv, tbs, pk(x) ) ▶₀ #i )
+  case Client_X509_Cert_case_1
+  solve( !Family( 'x509', family ) ▶₁ #i )
+    case Setup
+    solve( !KU( sign(<'CV', 'server', ~n, <'credential-context', 'x509'>, 
+                      'x509-tbs', 'x509', 'server', pk(x), 'x509-issuer'>,
+                     x)
+           ) @ #vk.6 )
+      case Server_Response
+      solve( !KU( ~n ) @ #vk.23 )
+        case Client_Start
+        solve( !KU( sign(<'x509-tbs', 'x509', 'server', pk(~kee), 'x509-issuer'>,
+                         ~kx)
+               ) @ #vk.22 )
+          case Server_Response
+          solve( !KU( pk(~kee) ) @ #vk.21 )
+            case Server_Response_case_1
+            SOLVED // trace found
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma pq_mtc_cosigned_reachable:
+  exists-trace
+  "∃ n adv tbs pkee #i.
+    CredentialAccepted( 'mtc-cosigned', 'client', 'server', n, adv, tbs, pkee
+    ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ n adv tbs pkee #i.
+  (CredentialAccepted( 'mtc-cosigned', 'client', 'server', n, adv, tbs,
+                       pkee
+   ) @ #i)"
+*/
+simplify
+solve( St_CV( 'mtc-cosigned', n, adv, tbs, pk(x) ) ▶₀ #i )
+  case Client_MTC_Cosigned_case_1
+  solve( !Family( 'mtc-cosigned', family ) ▶₁ #i )
+    case Setup
+    solve( !KU( sign(<'CV', 'server', ~n, <'credential-context', 'mtc'>, 
+                      'mtc-tbs', 'mtc', 'server', pk(x), 'mtc-cosigner', 'id-alg-mtcProof'>,
+                     x)
+           ) @ #vk.6 )
+      case Server_Response_case_1
+      solve( !KU( sign(<'id-alg-mtcProof', 'mtc-cosigner', 
+                        h(<'node', 
+                           h(<'leaf', 'mtc-tbs', 'mtc', 'server', pk(~kee), 'mtc-cosigner', 
+                              'id-alg-mtcProof'>), 
+                           sib>)
+                       >,
+                       ~km)
+             ) @ #vk.23 )
+        case Server_Response_case_1
+        solve( !KU( ~n ) @ #vk.27 )
+          case Client_Start
+          solve( !KU( ~sib ) @ #vk.26 )
+            case Server_Response
+            solve( !KU( pk(~kee) ) @ #vk.23 )
+              case Server_Response_case_1
+              SOLVED // trace found
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma pq_mtc_subtree_reachable:
+  exists-trace
+  "∃ n adv tbs pkee #i.
+    CredentialAccepted( 'mtc-subtree', 'client', 'server', n, adv, tbs, pkee
+    ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ n adv tbs pkee #i.
+  (CredentialAccepted( 'mtc-subtree', 'client', 'server', n, adv, tbs, pkee
+   ) @ #i)"
+*/
+simplify
+solve( St_CV( 'mtc-subtree', n, adv, tbs, pk(x) ) ▶₀ #i )
+  case Client_MTC_Subtree_case_1
+  solve( !Family( 'mtc-subtree', family ) ▶₁ #i )
+    case Setup
+    solve( !KU( sign(<'CV', 'server', ~n, <'credential-context', 'mtc'>, 
+                      'mtc-tbs', 'mtc', 'server', pk(~kee), 'mtc-cosigner', 'id-alg-mtcProof'>,
+                     ~kee)
+           ) @ #vk.6 )
+      case Server_Response_case_1
+      solve( !KU( ~sib ) @ #vk.22 )
+        case Server_Response_case_1
+        solve( !KU( ~n ) @ #vk.27 )
+          case Client_Start
+          solve( !KU( pk(~kee) ) @ #vk.22 )
+            case Server_Response_case_1
+            SOLVED // trace found
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.12.0
+Maude version 3.5.1
+Git revision: UNKNOWN, branch: UNKNOWN
+Compiled at: 2026-03-08 09:49:47.765662 UTC
+*/
+
+end
+
+==============================================================================
+summary of summaries:
+
+analyzed: shared_key_credential_matrix.spthy
+
+  processing time: 4.93s
+  
+  pq_x509_injective_agreement (all-traces): falsified - found trace (10 steps)
+  pq_mtc_cosigned_injective_agreement (all-traces): falsified - found trace (11 steps)
+  pq_mtc_subtree_injective_agreement (all-traces): falsified - found trace (10 steps)
+  pq_x509_reachable (exists-trace): verified (8 steps)
+  pq_mtc_cosigned_reachable (exists-trace): verified (9 steps)
+  pq_mtc_subtree_reachable (exists-trace): verified (8 steps)
+
+==============================================================================

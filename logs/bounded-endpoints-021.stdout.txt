@@ -1,0 +1,364 @@
+theory EndpointScope
+
+begin
+
+// Function signature and definition of the equational theory E
+
+functions: fst/1, pair/2, pk/1, sign/2, snd/1, true/0, verify/3
+equations:
+    fst(<x.1, x.2>) = x.1,
+    snd(<x.1, x.2>) = x.2,
+    verify(sign(x.1, x.2), x.1, pk(x.2)) = true
+
+rule (modulo E) Setup:
+   [ Fr( ~pq ), Fr( ~cl ) ]
+  --[ SetupOnce( ) ]->
+   [
+   !Key( 'server', 'pq', ~pq ), !Key( 'server', 'classical', ~cl ),
+   !Trust( 'server', 'pq', pk(~pq) ),
+   !Trust( 'server', 'classical', pk(~cl) ), Out( <pk(~pq), pk(~cl)> ),
+   Initial( 'client', 'server' ), !Endpoint( 'server', '443', 'tls' ),
+   !Endpoint( 'server', '8443', 'tls' ),
+   !Endpoint( 'server', '443', 'dtls' ), !Allow( 'pq', 'pq' ),
+   !Allow( 'none', 'pq' ), !Allow( 'none', 'classical' )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+restriction setup_once:
+  "∀ #i #j. ((SetupOnce( ) @ #i) ∧ (SetupOnce( ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ #i #j. ((SetupOnce( ) @ #i) ∧ (SetupOnce( ) @ #j)) ⇒ (#i = #j)"
+  */
+
+restriction equality:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  */
+
+restriction inequality:
+  "∀ x y #i. (Neq( x, y ) @ #i) ⇒ (¬(x = y))"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ x y #i. (Neq( x, y ) @ #i) ⇒ (¬(x = y))"
+  */
+
+rule (modulo E) Policy:
+   [ ] --> [ !Policy( 'endpoint' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) SkipEnforcement:
+   [ ] --> [ !Allow( 'pq', 'classical' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) InitialHello:
+   [ Initial( C, S ), Fr( ~n ) ]
+  --[ InitialStarted( C, S, ~n ) ]->
+   [ InstallWait( C, S, '443', 'tls', ~n ), Out( <'install', S, ~n> ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) ServerCommit:
+   [ In( <'install', S, n> ), !Key( S, 'pq', sk ) ]
+  --[ CommitSent( S, n ) ]->
+   [ Out( <'commit', S, n, sign(<'cv', S, n, 'pq', 'nonzero'>, sk)> ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) AuthenticateCommit:
+   [
+   InstallWait( C, S, p, t, ~n ), In( <'commit', S, ~n, sig> ),
+   !Trust( S, 'pq', pk )
+   ]
+  --[
+  Eq( verify(sig, <'cv', S, ~n, 'pq', 'nonzero'>, pk), true ),
+  CommitChecked( C, S, p, t, ~n )
+  ]->
+   [ InstallReady( C, S, p, t ) ]
+
+  /*
+  rule (modulo AC) AuthenticateCommit:
+     [
+     InstallWait( C, S, p, t, ~n ), In( <'commit', S, ~n, sig> ),
+     !Trust( S, 'pq', pk )
+     ]
+    --[ Eq( z, true ), CommitChecked( C, S, p, t, ~n ) ]->
+     [ InstallReady( C, S, p, t ) ]
+    variants (modulo AC)
+    1. ~n    = ~n.17
+       S     = S.19
+       pk    = pk.21
+       sig   = sig.22
+       z     = verify(sig.22, <'cv', S.19, ~n.17, 'pq', 'nonzero'>, pk.21)
+    
+    2. ~n    = ~n.26
+       S     = S.28
+       pk    = pk(x.50)
+       sig   = sign(<'cv', S.28, ~n.26, 'pq', 'nonzero'>, x.50)
+       z     = true
+  */
+
+rule (modulo E) StoreEndpoint:
+   [ InstallReady( C, S, p, t ), !Policy( 'endpoint' ) ]
+  --[ Installed( C, S, p, t, <S, p, t> ) ]->
+   [ Stored( C, <S, p, t> ), ReconnectReady( C, S ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) StoreIdentity:
+   [ InstallReady( C, S, p, t ), !Policy( 'identity' ) ]
+  --[ Installed( C, S, p, t, S ) ]->
+   [ Stored( C, S ), ReconnectReady( C, S ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Reconnect:
+   [ ReconnectReady( C, S ), !Endpoint( S, p, t ), Fr( ~n ) ]
+  --[ Connected( C, S, p, t, ~n ) ]->
+   [ NeedKey( C, S, p, t, ~n ), Out( <'hello', S, ~n> ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) QueryEndpoint:
+   [ NeedKey( C, S, p, t, ~n ), !Policy( 'endpoint' ) ]
+  -->
+   [ NeedLookup( C, S, p, t, ~n, <S, p, t> ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) QueryIdentity:
+   [ NeedKey( C, S, p, t, ~n ), !Policy( 'identity' ) ]
+  -->
+   [ NeedLookup( C, S, p, t, ~n, S ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) LookupHit:
+   [ Stored( C, key ), NeedLookup( C, S, p, t, ~n, key ) ]
+  --[ Lookup( C, S, p, t, ~n, key, key, 'hit' ) ]->
+   [ Waiting( C, S, p, t, ~n, 'pq', key, key ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) LookupMiss:
+   [ Stored( C, stored ), NeedLookup( C, S, p, t, ~n, queried ) ]
+  --[
+  Neq( stored, queried ), Lookup( C, S, p, t, ~n, stored, queried, 'miss' )
+  ]->
+   [ Waiting( C, S, p, t, ~n, 'none', stored, queried ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) ServerResponse:
+   [ In( <'hello', S, n> ), !Key( S, cls, sk ) ]
+  --[ Responded( S, n, cls ) ]->
+   [ Out( <'response', S, n, cls, sign(<'cv', S, n, cls, 'none'>, sk)> ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Accept:
+   [
+   Waiting( C, S, p, t, ~n, required, stored, queried ),
+   In( <'response', S, ~n, cls, sig> ), !Trust( S, cls, pk ),
+   !Allow( required, cls )
+   ]
+  --[
+  Eq( verify(sig, <'cv', S, ~n, cls, 'none'>, pk), true ),
+  Accepted( C, S, p, t, ~n, cls, stored, queried )
+  ]->
+   [ ]
+
+  /*
+  rule (modulo AC) Accept:
+     [
+     Waiting( C, S, p, t, ~n, required, stored, queried ),
+     In( <'response', S, ~n, cls, sig> ), !Trust( S, cls, pk ),
+     !Allow( required, cls )
+     ]
+    --[ Eq( z, true ), Accepted( C, S, p, t, ~n, cls, stored, queried ) ]->
+     [ ]
+    variants (modulo AC)
+    1. ~n    = ~n.15
+       S     = S.17
+       cls   = cls.18
+       pk    = pk.20
+       sig   = sig.23
+       z     = verify(sig.23, <'cv', S.17, ~n.15, cls.18, 'none'>, pk.20)
+    
+    2. ~n    = ~n.20
+       S     = S.22
+       cls   = cls.23
+       pk    = pk(x.38)
+       sig   = sign(<'cv', S.22, ~n.20, cls.23, 'none'>, x.38)
+       z     = true
+  */
+
+lemma matched_cache_requires_pq:
+  all-traces
+  "∀ C S p t n cls key #i.
+    (Accepted( C, S, p, t, n, cls, key, key ) @ #i) ⇒ (cls = 'pq')"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C S p t n cls key #i.
+  (Accepted( C, S, p, t, n, cls, key, key ) @ #i) ∧ ¬(cls = 'pq')"
+*/
+by sorry
+
+lemma identity_wide_requires_pq:
+  all-traces
+  "∀ C S p0 t0 stored p t n cls queried #i #j.
+    (((Installed( C, S, p0, t0, stored ) @ #i) ∧
+      (Accepted( C, S, p, t, n, cls, stored, queried ) @ #j)) ∧
+     (#i < #j)) ⇒
+    (cls = 'pq')"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C S p0 t0 stored p t n cls queried #i #j.
+  (Installed( C, S, p0, t0, stored ) @ #i) ∧
+  (Accepted( C, S, p, t, n, cls, stored, queried ) @ #j)
+ ∧
+  (#i < #j) ∧ (¬(cls = 'pq'))"
+*/
+simplify
+solve( Waiting( C, S, p, t, ~n, required, stored, queried ) ▶₀ #j )
+  case LookupHit
+  solve( !Trust( 'server', cls, pk(x) ) ▶₂ #j )
+    case Setup_case_2
+    solve( !Allow( 'pq', 'classical' ) ▶₃ #j )
+      case SkipEnforcement
+      solve( Installed( 'client', 'server', p0, t0, <'server', '443', 'tls'>
+             ) @ #i )
+        case StoreEndpoint
+        solve( InstallReady( 'client', 'server', '443', 'tls' ) ▶₀ #i )
+          case AuthenticateCommit
+          solve( !KU( sign(<'cv', 'server', ~n, 'classical', 'none'>, ~cl)
+                 ) @ #vk.10 )
+            case ServerResponse
+            solve( !KU( sign(<'cv', 'server', ~n.1, 'pq', 'nonzero'>, ~pq)
+                   ) @ #vk.15 )
+              case ServerCommit
+              solve( !KU( ~n ) @ #vk.13 )
+                case Reconnect
+                solve( !KU( ~n.1 ) @ #vk.18 )
+                  case InitialHello
+                  SOLVED // trace found
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma same_endpoint_classical:
+  exists-trace
+  "∃ C S n stored queried #i.
+    Accepted( C, S, '443', 'tls', n, 'classical', stored, queried ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S n stored queried #i.
+  (Accepted( C, S, '443', 'tls', n, 'classical', stored, queried ) @ #i)"
+*/
+by sorry
+
+lemma alternate_port_classical:
+  exists-trace
+  "∃ C S n stored queried #i.
+    Accepted( C, S, '8443', 'tls', n, 'classical', stored, queried ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S n stored queried #i.
+  (Accepted( C, S, '8443', 'tls', n, 'classical', stored, queried ) @ #i)"
+*/
+by sorry
+
+lemma alternate_transport_classical:
+  exists-trace
+  "∃ C S n stored queried #i.
+    Accepted( C, S, '443', 'dtls', n, 'classical', stored, queried ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S n stored queried #i.
+  (Accepted( C, S, '443', 'dtls', n, 'classical', stored, queried ) @ #i)"
+*/
+by sorry
+
+lemma same_endpoint_pq:
+  exists-trace
+  "∃ C S n stored queried #i.
+    Accepted( C, S, '443', 'tls', n, 'pq', stored, queried ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S n stored queried #i.
+  (Accepted( C, S, '443', 'tls', n, 'pq', stored, queried ) @ #i)"
+*/
+by sorry
+
+lemma alternate_port_pq:
+  exists-trace
+  "∃ C S n stored queried #i.
+    Accepted( C, S, '8443', 'tls', n, 'pq', stored, queried ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S n stored queried #i.
+  (Accepted( C, S, '8443', 'tls', n, 'pq', stored, queried ) @ #i)"
+*/
+by sorry
+
+lemma concrete_port_miss:
+  exists-trace
+  "∃ C S n #i.
+    Lookup( C, S, '8443', 'tls', n, <S, '443', 'tls'>, <S, '8443', 'tls'>,
+            'miss'
+    ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S n #i.
+  (Lookup( C, S, '8443', 'tls', n, <S, '443', 'tls'>, <S, '8443', 'tls'>,
+           'miss'
+   ) @ #i)"
+*/
+by sorry
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.12.0
+Maude version 3.5.1
+Git revision: UNKNOWN, branch: UNKNOWN
+Compiled at: 2026-03-08 09:49:47.765662 UTC
+*/
+
+end
+
+==============================================================================
+summary of summaries:
+
+analyzed: endpoint_scope.spthy
+
+  processing time: 1.40s
+  
+  matched_cache_requires_pq (all-traces): analysis incomplete (1 steps)
+  identity_wide_requires_pq (all-traces): falsified - found trace (11 steps)
+  same_endpoint_classical (exists-trace): analysis incomplete (1 steps)
+  alternate_port_classical (exists-trace): analysis incomplete (1 steps)
+  alternate_transport_classical (exists-trace): analysis incomplete (1 steps)
+  same_endpoint_pq (exists-trace): analysis incomplete (1 steps)
+  alternate_port_pq (exists-trace): analysis incomplete (1 steps)
+  concrete_port_miss (exists-trace): analysis incomplete (1 steps)
+
+==============================================================================

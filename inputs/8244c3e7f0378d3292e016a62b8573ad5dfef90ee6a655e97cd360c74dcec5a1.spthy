@@ -1,0 +1,160 @@
+theory PSKProvenance
+begin
+builtins: hashing
+functions: mac/2
+// PSK-only authentication component. A genuinely authenticated origin handshake
+// is an explicit interface assumption; this is not a proof of that handshake.
+// Its key-agreement secret is independent of its classical signature key.
+// Binder and server Finished use separate ideal derived keys and bind the
+// ticket identity and fresh nonces. Actual TLS HKDF/transcript encodings,
+// resumption DHE, 0-RTT, ticket expiry and concurrent cache mutation are omitted.
+rule Setup:
+ [ Fr(~sig) ] --[ Initialised() ]-> [ !SignatureKey(~sig), InitialToken() ]
+restriction setup_once:
+ "All #i #j. Initialised() @ i & Initialised() @ j ==> #i = #j"
+restriction equality:
+ "All x y #i. Eq(x,y) @ i ==> x = y"
+#ifdef POST_COMMIT
+rule OrderConfig:
+ [ ] --> [ !Order('after') ]
+#else
+rule OrderConfig:
+ [ ] --> [ !Order('before') ]
+#endif
+#ifdef DELAYED_TICKET
+rule OriginModeConfig:
+ [ ] --> [ !OriginMode('delayed') ]
+#else
+rule OriginModeConfig:
+ [ ] --> [ !OriginMode('immediate') ]
+#endif
+rule BeginBefore:
+ [ InitialToken(), !Order('before'), !OriginMode('immediate') ] --> [ NeedTicketBefore() ]
+rule BeginAfter:
+ [ InitialToken(), !Order('after'), !OriginMode('immediate') ] --> [ NeedCommitBefore() ]
+#ifdef AUTH_CLASSICAL
+rule AuthConfig:
+ [ ] --> [ !AuthClass('classical') ]
+#else
+rule AuthConfig:
+ [ ] --> [ !AuthClass('pq') ]
+#endif
+#ifdef KEX_CLASSICAL
+rule KexConfig:
+ [ ] --> [ !KexClass('classical') ]
+#else
+rule KexConfig:
+ [ ] --> [ !KexClass('hybrid') ]
+#endif
+rule PQEligibility:
+ [ ] --> [ !EligibleOrigin('pq') ]
+#ifdef not STRICT_ORIGIN
+rule ClassicalEligibility:
+ [ ] --> [ !EligibleOrigin('classical') ]
+#endif
+
+rule BeginDelayed:
+ [ InitialToken(), !Order('before'), !OriginMode('delayed') ] --> [ NeedDelayedOrigin() ]
+rule PrepareDelayedOrigin:
+ [ NeedDelayedOrigin(), !AuthClass(auth), !KexClass(kex), Fr(~seed) ]
+ --[ OriginComplete(auth,kex) ]->
+ [ PendingOrigin(~seed,auth,kex), NeedCommitDelayed() ]
+rule CommitBetweenOriginAndTicket:
+ [ NeedCommitDelayed() ] --[ Committed('server') ]->
+ [ !Commitment('server'), NeedDelayedTicket() ]
+rule IssueDelayedTicket:
+ let psk = h(<'resumption',seed,~id>) in
+ [ PendingOrigin(seed,auth,kex), NeedDelayedTicket(), Fr(~id) ]
+ --[ TicketIssued(~id,psk,auth,kex,'delayed') ]->
+ [ !Ticket(~id,psk,auth,kex), !ServerTicket(~id,psk)
+ , !OriginSeed(seed,kex), Issued(), Out(~id), ResumeReady() ]
+
+rule IssueBefore:
+ let psk = h(<'resumption',~seed,~id>) in
+ [ NeedTicketBefore(), !AuthClass(auth), !KexClass(kex), Fr(~seed), Fr(~id) ]
+ --[ OriginComplete(auth,kex), TicketIssued(~id,psk,auth,kex,'before') ]->
+ [ !Ticket(~id,psk,auth,kex), !ServerTicket(~id,psk)
+ , !OriginSeed(~seed,kex), Issued(), Out(~id), NeedCommitAfter() ]
+rule CommitAfter:
+ [ NeedCommitAfter() ] --[ Committed('server') ]->
+ [ !Commitment('server'), ResumeReady() ]
+rule CommitBefore:
+ [ NeedCommitBefore() ] --[ Committed('server') ]->
+ [ !Commitment('server'), NeedTicketAfter() ]
+rule IssueAfter:
+ let psk = h(<'resumption',~seed,~id>) in
+ [ NeedTicketAfter(), !AuthClass('pq'), !KexClass(kex), Fr(~seed), Fr(~id) ]
+ --[ OriginComplete('pq',kex), TicketIssued(~id,psk,'pq',kex,'after') ]->
+ [ !Ticket(~id,psk,'pq',kex), !ServerTicket(~id,psk)
+ , !OriginSeed(~seed,kex), Issued(), Out(~id), ResumeReady() ]
+rule RejectAfter:
+ [ NeedTicketAfter(), !AuthClass('classical') ]
+ --[ RejectedFullOrigin() ]-> [ ]
+
+#ifdef LEAK_SIGNATURE
+rule CompromiseSignature:
+ [ Issued(), !SignatureKey(sk) ] --[ SignatureCompromised() ]-> [ Out(sk) ]
+#endif
+#ifdef BREAK_KEX
+rule BreakClassicalOrigin:
+ [ !OriginSeed(seed,'classical') ] --[ KeyAgreementBroken() ]-> [ Out(seed) ]
+#endif
+
+#ifdef LEAK_PSK
+rule CompromisePSK:
+ [ !Ticket(id,psk,auth,kex) ] --[ PSKCompromised(id) ]-> [ Out(psk) ]
+#endif
+
+rule ClientStart:
+ [ ResumeReady(), !Commitment('server'), !Ticket(id,psk,auth,kex)
+ , !EligibleOrigin(auth), Fr(~nc) ]
+ --[ ClientResumeStarted('server',id,~nc,auth,kex) ]->
+ [ Out(<'CH','server',id,~nc,mac(<'binder','server',id,~nc>,h(<'binder-key',psk>))>)
+ , Waiting(id,psk,auth,kex,~nc) ]
+rule ServerRespond:
+ [ In(<'CH','server',id,nc,binder>), !ServerTicket(id,psk), Fr(~ns) ]
+ --[
+ Eq(binder,mac(<'binder','server',id,nc>,h(<'binder-key',psk>))),
+ ServerResumed('server',id,nc,~ns) ]->
+ [ Out(<'SH','server',id,nc,~ns,
+     mac(<'finished','server',id,nc,~ns>,h(<'finished-key',psk>))>) ]
+rule ClientAccept:
+ [ Waiting(id,psk,auth,kex,~nc), In(<'SH','server',id,~nc,ns,finished>) ]
+ --[
+ 
+ Accepted('server',id,~nc,ns,auth,kex) ]-> [ ]
+
+lemma client_resumption_agreement:
+ all-traces
+ "All S id nc ns auth kex #i.
+ Accepted(S,id,nc,ns,auth,kex) @ i ==>
+ (Ex #j. ServerResumed(S,id,nc,ns) @ j & j < i)"
+lemma server_resumption_agreement:
+ all-traces
+ "All S id nc ns #i. ServerResumed(S,id,nc,ns) @ i ==>
+ (Ex auth kex #j. ClientResumeStarted(S,id,nc,auth,kex) @ j & j < i)"
+lemma accepted_origin_is_pq:
+ all-traces
+ "All S id nc ns auth kex #i. Accepted(S,id,nc,ns,auth,kex) @ i ==> auth = 'pq'"
+lemma psk_secret:
+ all-traces
+ "All id psk auth kex order #i. TicketIssued(id,psk,auth,kex,order) @ i ==>
+ not (Ex #j. K(psk) @ j)"
+lemma acceptance_reachable:
+ exists-trace
+ "Ex S id nc ns auth kex #i. Accepted(S,id,nc,ns,auth,kex) @ i"
+lemma ticket_before_commit_reachable:
+ exists-trace
+ "Ex id psk auth kex #i #j. TicketIssued(id,psk,auth,kex,'before') @ i
+ & Committed('server') @ j & i < j"
+lemma ticket_after_commit_reachable:
+ exists-trace
+ "Ex id psk kex #i #j. Committed('server') @ i
+ & TicketIssued(id,psk,'pq',kex,'after') @ j & i < j"
+lemma delayed_ticket_order_reachable:
+ exists-trace
+ "Ex id psk auth kex #i #j #k.
+ OriginComplete(auth,kex) @ i & Committed('server') @ j
+ & TicketIssued(id,psk,auth,kex,'delayed') @ k & i < j & j < k"
+
+end

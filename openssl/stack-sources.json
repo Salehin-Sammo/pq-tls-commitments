@@ -1,0 +1,120 @@
+[
+  {
+    "name": "openssl-master",
+    "commit": "0ffaa24c6148514fa77f76a48ae48852df7be9e7",
+    "url": "https://raw.githubusercontent.com/openssl/openssl/0ffaa24c6148514fa77f76a48ae48852df7be9e7/ssl/statem/statem_clnt.c",
+    "path": "ssl/statem/statem_clnt.c",
+    "sha256": "8dcd2e075f04650a71f98a953e9eb4293b0fa68ea81e4191e22232de0c21b201",
+    "line_count": 4526,
+    "lines": [
+      2426,
+      2486
+    ]
+  },
+  {
+    "name": "openssl-36",
+    "commit": "c98a33e6da8f1505e988bd033ce5dbfb40ec0a8c",
+    "url": "https://raw.githubusercontent.com/openssl/openssl/c98a33e6da8f1505e988bd033ce5dbfb40ec0a8c/ssl/statem/statem_clnt.c",
+    "path": "ssl/statem/statem_clnt.c",
+    "sha256": "6940c81a2237f6e1ac9cb6f2bfb52dbdb79a6e6a5c1e8515786fc6966004d740",
+    "line_count": 4273,
+    "lines": [
+      2062,
+      2122
+    ]
+  },
+  {
+    "name": "boringssl-cert",
+    "commit": "ae49d2681a56ca7b8609f6039a770fda2a8eb550",
+    "url": "https://raw.githubusercontent.com/google/boringssl/ae49d2681a56ca7b8609f6039a770fda2a8eb550/ssl/tls13_both.cc",
+    "path": "ssl/tls13_both.cc",
+    "sha256": "a4831465b196aeb9f1c4b1e96ed7c8105a631c6e0674731e07e56c4b0f7f211e",
+    "line_count": 764,
+    "lines": [
+      325
+    ]
+  },
+  {
+    "name": "boringssl-client",
+    "commit": "ae49d2681a56ca7b8609f6039a770fda2a8eb550",
+    "url": "https://raw.githubusercontent.com/google/boringssl/ae49d2681a56ca7b8609f6039a770fda2a8eb550/ssl/tls13_client.cc",
+    "path": "ssl/tls13_client.cc",
+    "sha256": "26741472faf3b055635194dca36e4cf0a908ba8c2e79072863882383c17c7c7f",
+    "line_count": 1326,
+    "lines": [
+      846
+    ]
+  },
+  {
+    "name": "nss",
+    "commit": "d69b81b67cc6d6734df20f16e4f89182b319da84",
+    "url": "https://raw.githubusercontent.com/nss-dev/nss/d69b81b67cc6d6734df20f16e4f89182b319da84/lib/ssl/tls13con.c",
+    "path": "lib/ssl/tls13con.c",
+    "sha256": "e9af394d4f99f7693c82c98d98c075e245bd4071a5b4ee905b5a736c725658e2",
+    "line_count": 7581,
+    "lines": [
+      4163,
+      4531
+    ]
+  },
+  {
+    "name": "rustls",
+    "commit": "5344e011cdda010a129b2a8314f0f93b95e33cb2",
+    "url": "https://raw.githubusercontent.com/rustls/rustls/5344e011cdda010a129b2a8314f0f93b95e33cb2/rustls/src/client/tls13.rs",
+    "path": "rustls/src/client/tls13.rs",
+    "sha256": "79bbb58e7d731d7552a67680898402906ebd2eb3bb1ec457442558efd201c0c8",
+    "line_count": 1678,
+    "lines": [
+      1080,
+      1149
+    ]
+  },
+  {
+    "name": "go",
+    "commit": "b301debdde256db4e0d0cabe1cea763d4bc7a88f",
+    "url": "https://raw.githubusercontent.com/golang/go/b301debdde256db4e0d0cabe1cea763d4bc7a88f/src/crypto/tls/handshake_client_tls13.go",
+    "path": "src/crypto/tls/handshake_client_tls13.go",
+    "sha256": "e11a8e8bd351aa528669933215d8ee75a10c4464d466381dadc338f1b217d25f",
+    "line_count": 892,
+    "lines": [
+      595,
+      633,
+      636
+    ]
+  },
+  {
+    "name": "gnutls-cert",
+    "commit": "c274b719161906260d0e40d42294751af9b75fd1",
+    "url": "https://raw.githubusercontent.com/gnutls/gnutls/c274b719161906260d0e40d42294751af9b75fd1/lib/tls13/certificate.c",
+    "path": "lib/tls13/certificate.c",
+    "sha256": "e43ce2da2389484753e0664ba2bc10213e74572555ab98b1f87d1c1d2041637d",
+    "line_count": 708,
+    "lines": [
+      566
+    ]
+  },
+  {
+    "name": "gnutls-handshake",
+    "commit": "c274b719161906260d0e40d42294751af9b75fd1",
+    "url": "https://raw.githubusercontent.com/gnutls/gnutls/c274b719161906260d0e40d42294751af9b75fd1/lib/handshake-tls13.c",
+    "path": "lib/handshake-tls13.c",
+    "sha256": "aa008f9b8705682a4a196d5e113d24b3a517aa1d0aee9199c9ebaa33907c6bb9",
+    "line_count": 825,
+    "lines": [
+      136,
+      139
+    ]
+  },
+  {
+    "name": "wolfssl",
+    "commit": "c99dafc1f7780c461838f5d81226d57df1c42ff5",
+    "url": "https://raw.githubusercontent.com/wolfSSL/wolfssl/c99dafc1f7780c461838f5d81226d57df1c42ff5/src/internal.c",
+    "path": "src/internal.c",
+    "sha256": "a4bbeb8a90215f14e9bcb2c78fb849e90f699889e988cf8425856dc8785f0b89",
+    "line_count": 45097,
+    "lines": [
+      17346,
+      17459
+    ]
+  }
+]

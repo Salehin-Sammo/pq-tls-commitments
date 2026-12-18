@@ -1,0 +1,44 @@
+{
+  "status": "PASS",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "expected_policy_probes": 4,
+  "setup_handshakes": 2,
+  "inputs": {
+    "overlap_support.c": "a5fc71ba1cfd0b8d8d0e17d814546fc231a66120106e8b11da9b7e53e22b9df5",
+    "psk_policy.c": "759c13e0487e7193b6d0381d864ebd6b46b01af4d7b276600d2859393f31544b",
+    "fixtures/pq.crt": "e82049e67b17a02b67ee8d506960537ab19e102b61e56fe45f7187c992a9b937",
+    "fixtures/classical-ca.crt": "838ef93be192c7d3a5720d373140f0edaafeb21bcdeba3a8e5d64202eb3fbf97",
+    "fixtures/classical.key": "ee20fe6a04482970d471634f2f21df5b3395a6345c816d1002af2160c4b57f7b",
+    "fixtures/roots.pem": "d7b1f4727c4ba30bc7bbd7f5596145040bf467921cf838ba6952a54959f213a4",
+    "fixtures/pq.key": "5cb75d069b8629af76bd7403185e044016e2443d9759d6e06d503a3ae1f945db",
+    "fixtures/pq-ca.crt": "0ff6343f9ed71aeff9b941bc7db433ab8f307ccae0d127782bea2b5aed02f42f",
+    "fixtures/manifest.json": "43210c189c445a48a286cdb3870eb28f1dde193692b028b6832ba59f35fd066b",
+    "fixtures/classical.crt": "56e87ced72073e064065172d60995df13471bbcf76f03360957dc42255b5cadb"
+  },
+  "compile_command": [
+    "/usr/bin/cc",
+    "-std=c11",
+    "-O1",
+    "-Wall",
+    "-Wextra",
+    "-o",
+    "psk_policy",
+    "psk_policy.c",
+    "-I/opt/homebrew/opt/openssl@3.6/include",
+    "-L/opt/homebrew/opt/openssl@3.6/lib",
+    "-Wl,-rpath,/opt/homebrew/opt/openssl@3.6/lib",
+    "-lssl",
+    "-lcrypto"
+  ],
+  "run_command": [
+    "psk_policy",
+    "fixtures/classical.crt",
+    "fixtures/classical.key",
+    "fixtures/pq.crt",
+    "fixtures/pq.key",
+    "fixtures/roots.pem"
+  ],
+  "stage": "run",
+  "compile_exit": 0,
+  "run_exit": 0
+}

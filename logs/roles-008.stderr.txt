@@ -1,0 +1,10 @@
+maude tool: 'maude'
+ checking version: 3.5.1. OK.
+ checking installation: OK.
+[Theory SharedKeyCredentialMatrix] Theory loaded
+[Theory SharedKeyCredentialMatrix] Theory translated
+[Theory SharedKeyCredentialMatrix] Derivation checks started
+[Theory SharedKeyCredentialMatrix] Derivation checks ended
+[Theory SharedKeyCredentialMatrix] Theory closed
+[Saturating Sources] Step 1 (Max 5)
+[Saturating Sources] Done

@@ -1,0 +1,24 @@
+[
+  {
+    "rule": "TAI_Cert",
+    "guard": "Eq(verify(csig, <'tbs',$S,pkee,A,cls>, pka), true)",
+    "lemma": "credential_agreement_pq",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "FALSIFIED",
+    "status": "KILLED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "TAI_CV",
+    "guard": "Eq(verify(sig, <'CV',$S,~n,adv,A,cls,tbs,fam>, pkee), true)",
+    "lemma": "credential_agreement_pq",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "FALSIFIED",
+    "status": "KILLED",
+    "tool_status": "OK"
+  }
+]

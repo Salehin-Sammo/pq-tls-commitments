@@ -1,0 +1,215 @@
+theory SharedKeyCredentialMatrix
+begin
+
+/*
+  Bounded credential experiment with one client, one server and three key
+  roles. The server reuses one EE key across X.509 and MTC credentials. The
+  issuer and cosigner keys are distinct. Each CLASSICAL flag releases only
+  that role's actual private key. Validation route is a local analysis profile,
+  not a field in the signed wire context. Server agreement is on response data.
+*/
+builtins: signing, hashing
+
+rule Setup:
+  [ Fr(~kx), Fr(~km), Fr(~kee), Fr(~sib) ]
+  --[ Setup(), ProtocolKeys(~kx,~km,~kee),
+      KeyRole('x509-issuer',~kx), KeyRole('mtc-cosigner',~km),
+      KeyRole('end-entity',~kee) ]->
+  [ !X509IssuerSk('x509-issuer',~kx), !X509IssuerPk('x509-issuer',pk(~kx)),
+    !MTCCosignerSk('mtc-cosigner',~km), !MTCCosignerPk('mtc-cosigner',pk(~km)),
+    !EESk('server',~kee), !EEPk('server',pk(~kee)), !Sibling(~sib),
+    Out(pk(~kx)), Out(pk(~km)), Out(pk(~kee)), Out(~sib),
+    IssueX509(), IssueMTC(),
+    !Family('x509','x509'), !Family('mtc-cosigned','mtc'), !Family('mtc-subtree','mtc'),
+    Present('x509'), Present('mtc-cosigned'), Present('mtc-subtree'),
+    Slot('x509','1'), Slot('x509','2'),
+    Slot('mtc-cosigned','1'), Slot('mtc-cosigned','2'),
+    Slot('mtc-subtree','1'), Slot('mtc-subtree','2') ]
+
+restriction setup_once:
+  "All #i #j. Setup() @ i & Setup() @ j ==> #i = #j"
+
+restriction protocol_key_roles_are_distinct:
+  "All kx km kee #i. ProtocolKeys(kx,km,kee) @ i ==>
+   not (kx = km) & not (kx = kee) & not (km = kee)"
+
+#ifdef X509_CLASSICAL
+rule Leak_X509_Issuer:
+  [ !X509IssuerSk('x509-issuer',k) ]
+  --[ ClassicalCompromise('x509-issuer') ]-> [ Out(k) ]
+#endif
+
+#ifdef MTC_CLASSICAL
+rule Leak_MTC_Cosigner_After_Install:
+  [ !MTCCosignerSk('mtc-cosigner',k), !InstalledRoot('client',root) ]
+  --[ ClassicalCompromise('mtc-cosigner') ]-> [ Out(k) ]
+#endif
+
+#ifdef EE_CLASSICAL
+rule Leak_End_Entity:
+  [ !EESk('server',k) ]
+  --[ ClassicalCompromise('end-entity') ]-> [ Out(k) ]
+#endif
+
+restriction compromise_once:
+  "All role #i #j. ClassicalCompromise(role) @ i
+   & ClassicalCompromise(role) @ j ==> #i = #j"
+
+rule Issue_X509:
+  [ IssueX509(), !X509IssuerSk('x509-issuer',~kx), !EESk('server',~kee) ]
+  --[ CredentialIssued('x509',pk(~kee)) ]->
+  [ !ServerCredential('x509',
+      <'CERT','x509',
+       <'x509-tbs','x509','server',pk(~kee),'x509-issuer'>,
+       sign(<'x509-tbs','x509','server',pk(~kee),'x509-issuer'>,~kx)>,
+      <'x509-tbs','x509','server',pk(~kee),'x509-issuer'>,pk(~kee)) ]
+
+rule Issue_MTC:
+  [ IssueMTC(), !MTCCosignerSk('mtc-cosigner',~km),
+    !EESk('server',~kee), !Sibling(~sib) ]
+  --[ CredentialIssued('mtc',pk(~kee)) ]->
+  [ !ServerCredential('mtc-cosigned',
+      <'CERT','mtc',
+       <'mtc-tbs','mtc','server',pk(~kee),'mtc-cosigner','id-alg-mtcProof'>,
+       ~sib,
+       sign(<'id-alg-mtcProof','mtc-cosigner',
+             h(<'node',
+                h(<'leaf',<'mtc-tbs','mtc','server',pk(~kee),
+                           'mtc-cosigner','id-alg-mtcProof'>>),~sib>)>,~km)>,
+      <'mtc-tbs','mtc','server',pk(~kee),'mtc-cosigner','id-alg-mtcProof'>,
+      pk(~kee)),
+    !ServerCredential('mtc-subtree',
+      <'CERT','mtc',
+       <'mtc-tbs','mtc','server',pk(~kee),'mtc-cosigner','id-alg-mtcProof'>,
+       ~sib,
+       sign(<'id-alg-mtcProof','mtc-cosigner',
+             h(<'node',
+                h(<'leaf',<'mtc-tbs','mtc','server',pk(~kee),
+                           'mtc-cosigner','id-alg-mtcProof'>>),~sib>)>,~km)>,
+      <'mtc-tbs','mtc','server',pk(~kee),'mtc-cosigner','id-alg-mtcProof'>,
+      pk(~kee)),
+    InstallRoot(<'mtc-tbs','mtc','server',pk(~kee),
+                 'mtc-cosigner','id-alg-mtcProof'>,~sib) ]
+
+rule Authenticate_And_Install_Root:
+  [ InstallRoot(tbs,sib) ]
+  --[ AuthenticRootInstalled('client','mtc-cosigner',
+      h(<'node',h(<'leaf',tbs>),sib>)) ]->
+  [ !InstalledRoot('client',h(<'node',h(<'leaf',tbs>),sib>)) ]
+
+rule Client_Start:
+  [ Slot(path,slot), !Family(path,family), Fr(~n) ]
+  --[ ClientStarted(path,slot,~n) ]->
+  [ Out(<'CH',family,~n,<'credential-context',family>>),
+    St_Wait(path,~n,<'credential-context',family>) ]
+
+restriction required_paths_only:
+  "All path slot n #i. ClientStarted(path,slot,n) @ i ==>
+   (path = 'x509' | path = 'mtc-cosigned' | path = 'mtc-subtree')"
+
+rule Server_Response:
+  [ Present(path), !Family(path,family), In(<'CH',family,n,adv>),
+    !ServerCredential(path,cert,tbs,pkee), !EESk('server',~kee) ]
+  --[ CertificatePresented(path),
+      ServerResponse(path,'server',n,adv,tbs,pkee) ]->
+  [ Out(cert),
+    Out(<'CV',family,sign(<'CV','server',n,adv,tbs>,~kee)>) ]
+
+restriction certificate_once_per_path:
+  "All path #i #j. CertificatePresented(path) @ i
+   & CertificatePresented(path) @ j ==> #i = #j"
+
+rule Client_X509_Cert:
+  [ St_Wait('x509',n,adv),
+    In(<'CERT','x509',
+       <'x509-tbs','x509','server',pkee,'x509-issuer'>,certsig>),
+    !X509IssuerPk('x509-issuer',pkx) ]
+  --[ Eq(verify(certsig,
+       <'x509-tbs','x509','server',pkee,'x509-issuer'>,pkx),true) ]->
+  [ St_CV('x509',n,adv,
+      <'x509-tbs','x509','server',pkee,'x509-issuer'>,pkee) ]
+
+rule Client_MTC_Cosigned:
+  [ St_Wait('mtc-cosigned',n,adv),
+    In(<'CERT','mtc',
+       <'mtc-tbs','mtc','server',pkee,'mtc-cosigner','id-alg-mtcProof'>,
+       sib,cosig>),
+    !MTCCosignerPk('mtc-cosigner',pkm) ]
+  --[ Eq(verify(cosig,<'id-alg-mtcProof','mtc-cosigner',
+       h(<'node',
+          h(<'leaf',<'mtc-tbs','mtc','server',pkee,
+                     'mtc-cosigner','id-alg-mtcProof'>>),sib>)>,pkm),true) ]->
+  [ St_CV('mtc-cosigned',n,adv,
+      <'mtc-tbs','mtc','server',pkee,'mtc-cosigner','id-alg-mtcProof'>,pkee) ]
+
+rule Client_MTC_Subtree:
+  [ St_Wait('mtc-subtree',n,adv),
+    In(<'CERT','mtc',
+       <'mtc-tbs','mtc','server',pkee,'mtc-cosigner','id-alg-mtcProof'>,
+       sib,cosig>),
+    !InstalledRoot('client',root) ]
+  --[ Eq(h(<'node',
+       h(<'leaf',<'mtc-tbs','mtc','server',pkee,
+                  'mtc-cosigner','id-alg-mtcProof'>>),sib>),root) ]->
+  [ St_CV('mtc-subtree',n,adv,
+      <'mtc-tbs','mtc','server',pkee,'mtc-cosigner','id-alg-mtcProof'>,pkee) ]
+
+rule Client_CV:
+  [ St_CV(path,n,adv,tbs,pkee), !Family(path,family), In(<'CV',family,sig>) ]
+  --[ Eq(verify(sig,<'CV','server',n,adv,tbs>,pkee),true),
+      CredentialAccepted(path,'client','server',n,adv,tbs,pkee) ]-> [ ]
+
+restriction equality:
+  "All x y #i. Eq(x,y) @ i ==> x = y"
+
+lemma pq_x509_injective_agreement:
+  all-traces
+  "All n adv tbs pkee #i.
+   CredentialAccepted('x509','client','server',n,adv,tbs,pkee) @ i ==>
+   ((Ex source_path #j. ServerResponse(source_path,'server',n,adv,tbs,pkee) @ j & j < i)
+   & (All path2 adv2 tbs2 pkee2 #i2.
+      CredentialAccepted(path2,'client','server',n,adv2,tbs2,pkee2) @ i2
+      ==> #i2 = #i))"
+
+lemma pq_mtc_cosigned_injective_agreement:
+  all-traces
+  "All n adv tbs pkee #i.
+   CredentialAccepted('mtc-cosigned','client','server',n,adv,tbs,pkee) @ i ==>
+   ((Ex source_path #j. ServerResponse(source_path,'server',n,adv,tbs,pkee) @ j & j < i)
+   & (All path2 adv2 tbs2 pkee2 #i2.
+      CredentialAccepted(path2,'client','server',n,adv2,tbs2,pkee2) @ i2
+      ==> #i2 = #i))"
+
+lemma pq_mtc_subtree_injective_agreement:
+  all-traces
+  "All n adv tbs pkee #i.
+   CredentialAccepted('mtc-subtree','client','server',n,adv,tbs,pkee) @ i ==>
+   ((Ex source_path #j. ServerResponse(source_path,'server',n,adv,tbs,pkee) @ j & j < i)
+   & (All path2 adv2 tbs2 pkee2 #i2.
+      CredentialAccepted(path2,'client','server',n,adv2,tbs2,pkee2) @ i2
+      ==> #i2 = #i))"
+
+lemma pq_x509_reachable:
+  exists-trace
+  "Ex n adv tbs pkee #i.
+   CredentialAccepted('x509','client','server',n,adv,tbs,pkee) @ i"
+
+lemma pq_mtc_cosigned_reachable:
+  exists-trace
+  "Ex n adv tbs pkee #i.
+   CredentialAccepted('mtc-cosigned','client','server',n,adv,tbs,pkee) @ i"
+
+lemma pq_mtc_subtree_reachable:
+  exists-trace
+  "Ex n adv tbs pkee #i.
+   CredentialAccepted('mtc-subtree','client','server',n,adv,tbs,pkee) @ i"
+
+lemma installed_root_acceptance_after_cosigner_compromise:
+ exists-trace
+ "Ex root n adv tbs pkee #i #j #k.
+ AuthenticRootInstalled('client','mtc-cosigner',root) @ i
+ & ClassicalCompromise('mtc-cosigner') @ j
+ & CredentialAccepted('mtc-subtree','client','server',n,adv,tbs,pkee) @ k
+ & i < j & j < k"
+
+end

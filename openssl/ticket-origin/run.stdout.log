@@ -1,0 +1,17 @@
+OpenSSL runtime: OpenSSL 3.6.3 9 Jun 2026
+SETUP classical origin in the impostor's server context
+  reused=0 Certificate=1 CV=1 group=X25519MLKEM768
+SETUP genuine PQ full handshake records a commitment
+  reused=0 Certificate=1 CV=1 group=X25519MLKEM768
+CASE inherited classical-origin PSK after PQ commitment
+  reused=1 Certificate=0 CV=0 group=X25519MLKEM768
+  CASE PASS: PQ-only signature offers do not reject this PSK origin
+CASE origin policy declines old PSK and permits genuine PQ fallback
+  reused=0 Certificate=1 CV=1 group=X25519MLKEM768
+  CASE PASS: declined classical-origin ticket; full PQ authentication succeeds
+CASE impostor context cannot resume unrelated PQ-origin ticket
+  CASE PASS: unknown ticket cannot resume; PQ-only full fallback cannot complete
+CASE genuine context resumes its PQ-origin ticket
+  reused=1 Certificate=0 CV=0 group=X25519MLKEM768
+  CASE PASS: PQ-origin resumption remains enabled
+PASS: four PSK-policy probes; two setup handshakes; unchanged TLS records

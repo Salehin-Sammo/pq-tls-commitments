@@ -1,0 +1,628 @@
+theory EndpointContinuity
+
+begin
+
+// Function signature and definition of the equational theory E
+
+functions: adec/2, aenc/2, fst/1, h/1, mac/2, pair/2, pk/1, sign/2,
+           snd/1, true/0, verify/3
+equations:
+    adec(aenc(x.1, pk(x.2)), x.2) = x.1,
+    fst(<x.1, x.2>) = x.1,
+    snd(<x.1, x.2>) = x.2,
+    verify(sign(x.1, x.2), x.1, pk(x.2)) = true
+
+rule (modulo E) Anchor_Setup:
+   [ Fr( ~kaC ), Fr( ~kaP ) ]
+  -->
+   [
+   !Anchor( $A, 'classical', ~kaC ), !Anchor( $A, 'pq', ~kaP ),
+   !Trusted( $A, 'classical', pk(~kaC) ), !Trusted( $A, 'pq', pk(~kaP) ),
+   Out( pk(~kaC) ), Out( pk(~kaP) )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Server_Keys:
+   [
+   Fr( ~kc ), Fr( ~kp ), !Anchor( $A, 'classical', ~kaC ),
+   !Anchor( $A, 'pq', ~kaP )
+   ]
+  -->
+   [
+   !LtkC( $S, ~kc ), !LtkP( $S, ~kp ),
+   !CertC( $S, $A, pk(~kc), sign(<'tbs', $S, pk(~kc), 'classical'>, ~kaC) ),
+   !CertP( $S, $A, pk(~kp), sign(<'tbs', $S, pk(~kp), 'pq'>, ~kaP) ),
+   Out( pk(~kc) ), Out( pk(~kp) )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Server_PQ_Commit:
+   [
+   In( <'CH', n, epk> ), Fr( ~ss ), !LtkP( $S, ~kp ),
+   !CertP( $S, $A, pkee, csig )
+   ]
+  --[
+  ServerSent( $S, n, 'pq', 'nonzero' ),
+  SDone( $S,
+         h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'nonzero'>)
+  ),
+  ServerFinished( $S, n, 'pq',
+                  mac(h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'nonzero'
+                        >),
+                      <n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'nonzero'>)
+  )
+  ]->
+   [
+   Out( <'CERT', $S, $A, 'pq', pkee, csig, 'nonzero', aenc(~ss, epk)> ),
+   Out( <'CV', $S, n, 
+         sign(<'CV', n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'nonzero'>,
+              ~kp)
+        >
+   ),
+   Out( <'FIN', n, 
+         mac(h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'nonzero'
+               >),
+             <n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'nonzero'>)
+        >
+   ),
+   !SPsk( $S,
+          h(<'res', 
+             h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'nonzero'>)>)
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Server_PQ_Withdraw:
+   [
+   In( <'CH', n, epk> ), Fr( ~ss ), !LtkP( $S, ~kp ),
+   !CertP( $S, $A, pkee, csig )
+   ]
+  --[
+  ServerSent( $S, n, 'pq', 'zero' ),
+  SDone( $S,
+         h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'zero'>)
+  ),
+  ServerFinished( $S, n, 'pq',
+                  mac(h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'zero'>),
+                      <n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'zero'>)
+  )
+  ]->
+   [
+   Out( <'CERT', $S, $A, 'pq', pkee, csig, 'zero', aenc(~ss, epk)> ),
+   Out( <'CV', $S, n, 
+         sign(<'CV', n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'zero'>,
+              ~kp)
+        >
+   ),
+   Out( <'FIN', n, 
+         mac(h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'zero'>),
+             <n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'zero'>)
+        >
+   ),
+   !SPsk( $S,
+          h(<'res', 
+             h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'pq', pkee, csig, 'zero'>)>)
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Server_Classical:
+   [
+   In( <'CH', n, epk> ), Fr( ~ss ), !LtkC( $S, ~kc ),
+   !CertC( $S, $A, pkee, csig )
+   ]
+  --[
+  ServerSent( $S, n, 'classical', 'none' ),
+  SDone( $S,
+         h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'classical', pkee, csig, 'none'>)
+  ),
+  ServerFinished( $S, n, 'classical',
+                  mac(h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'classical', pkee, csig, 
+                         'none'>),
+                      <n, epk, aenc(~ss, epk), $S, $A, 'classical', pkee, csig, 'none'>)
+  )
+  ]->
+   [
+   Out( <'CERT', $S, $A, 'classical', pkee, csig, 'none', aenc(~ss, epk)> ),
+   Out( <'CV', $S, n, 
+         sign(<'CV', n, epk, aenc(~ss, epk), $S, $A, 'classical', pkee, csig, 
+               'none'>,
+              ~kc)
+        >
+   ),
+   Out( <'FIN', n, 
+         mac(h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'classical', pkee, csig, 
+                'none'>),
+             <n, epk, aenc(~ss, epk), $S, $A, 'classical', pkee, csig, 'none'>)
+        >
+   ),
+   !SPsk( $S,
+          h(<'res', 
+             h(<~ss, n, epk, aenc(~ss, epk), $S, $A, 'classical', pkee, csig, 'none'>)
+            >)
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) C_Hello:
+   [ Fr( ~n ), Fr( ~x ) ]
+  --[ SentCH( $C, $S, <$P, $T>, ~n ) ]->
+   [ Out( <'CH', ~n, pk(~x)> ), St_WaitCert( $C, $S, <$P, $T>, ~n, ~x ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) C_RecvCert_Classical:
+   [
+   St_WaitCert( $C, $S, <$P, $T>, ~n, ~x ),
+   In( <'CERT', $S, A, 'classical', pkee, csig, cm, ct> ),
+   !Trusted( A, 'classical', pka )
+   ]
+  --[ Eq( verify(csig, <'tbs', $S, pkee, 'classical'>, pka), true ) ]->
+   [
+   St_WaitCV( $C, $S, <$P, $T>, ~n, ~x, 'classical', A, pkee, csig, cm, ct )
+   ]
+
+  /*
+  rule (modulo AC) C_RecvCert_Classical:
+     [
+     St_WaitCert( $C, $S, <$P, $T>, ~n, ~x ),
+     In( <'CERT', $S, A, 'classical', pkee, csig, cm, ct> ),
+     !Trusted( A, 'classical', pka )
+     ]
+    --[ Eq( z, true ) ]->
+     [
+     St_WaitCV( $C, $S, <$P, $T>, ~n, ~x, 'classical', A, pkee, csig, cm, ct )
+     ]
+    variants (modulo AC)
+    1. $S    = $S.26
+       csig  = csig.32
+       pka   = pka.34
+       pkee  = pkee.35
+       z     = verify(csig.32, <'tbs', $S.26, pkee.35, 'classical'>, pka.34)
+    
+    2. $S    = $S.37
+       csig  = sign(<'tbs', $S.37, pkee.46, 'classical'>, x.70)
+       pka   = pk(x.70)
+       pkee  = pkee.46
+       z     = true
+  */
+
+rule (modulo E) C_RecvCert_PQ:
+   [
+   St_WaitCert( $C, $S, <$P, $T>, ~n, ~x ),
+   In( <'CERT', $S, A, 'pq', pkee, csig, cm, ct> ), !Trusted( A, 'pq', pka )
+   ]
+  --[ Eq( verify(csig, <'tbs', $S, pkee, 'pq'>, pka), true ) ]->
+   [ St_WaitCV( $C, $S, <$P, $T>, ~n, ~x, 'pq', A, pkee, csig, cm, ct ) ]
+
+  /*
+  rule (modulo AC) C_RecvCert_PQ:
+     [
+     St_WaitCert( $C, $S, <$P, $T>, ~n, ~x ),
+     In( <'CERT', $S, A, 'pq', pkee, csig, cm, ct> ), !Trusted( A, 'pq', pka )
+     ]
+    --[ Eq( z, true ) ]->
+     [ St_WaitCV( $C, $S, <$P, $T>, ~n, ~x, 'pq', A, pkee, csig, cm, ct ) ]
+    variants (modulo AC)
+    1. $S    = $S.26
+       csig  = csig.32
+       pka   = pka.34
+       pkee  = pkee.35
+       z     = verify(csig.32, <'tbs', $S.26, pkee.35, 'pq'>, pka.34)
+    
+    2. $S    = $S.37
+       csig  = sign(<'tbs', $S.37, pkee.46, 'pq'>, x.70)
+       pka   = pk(x.70)
+       pkee  = pkee.46
+       z     = true
+  */
+
+rule (modulo E) C_CV:
+   [
+   St_WaitCV( $C, $S, <$P, $T>, ~n, ~x, cls, A, pkee, csig, cm, ct ),
+   In( <'CV', $S, ~n, sig> )
+   ]
+  --[
+  Eq( verify(sig, <'CV', ~n, pk(~x), ct, $S, A, cls, pkee, csig, cm>,
+             pkee),
+      true
+  )
+  ]->
+   [
+   St_WaitFin( $C, $S, <$P, $T>, ~n, cls, cm,
+               h(<adec(ct, ~x), ~n, pk(~x), ct, $S, A, cls, pkee, csig, cm>),
+               <~n, pk(~x), ct, $S, A, cls, pkee, csig, cm>
+   )
+   ]
+
+  /*
+  rule (modulo AC) C_CV:
+     [
+     St_WaitCV( $C, $S, <$P, $T>, ~n, ~x, cls, A, pkee, csig, cm, ct ),
+     In( <'CV', $S, ~n, sig> )
+     ]
+    --[ Eq( z.1, true ) ]->
+     [
+     St_WaitFin( $C, $S, <$P, $T>, ~n, cls, cm,
+                 h(<z, ~n, pk(~x), ct, $S, A, cls, pkee, csig, cm>),
+                 <~n, pk(~x), ct, $S, A, cls, pkee, csig, cm>
+     )
+     ]
+    variants (modulo AC)
+    1. $S    = $S.18
+       ~n    = ~n.20
+       ~x    = ~x.21
+       A     = A.22
+       cls   = cls.23
+       cm    = cm.24
+       csig  = csig.25
+       ct    = ct.26
+       pkee  = pkee.27
+       sig   = sig.28
+       z     = adec(ct.26, ~x.21)
+       z.1   = verify(sig.28,
+                      <'CV', ~n.20, pk(~x.21), ct.26, $S.18, A.22, cls.23, pkee.27, csig.25, 
+                       cm.24>,
+                      pkee.27)
+    
+    2. $S    = $S.24
+       ~n    = ~n.26
+       ~x    = ~x.27
+       A     = A.28
+       cls   = cls.29
+       cm    = cm.30
+       csig  = csig.31
+       ct    = aenc(z.36, pk(~x.27))
+       pkee  = pkee.33
+       sig   = sig.34
+       z     = z.36
+       z.1   = verify(sig.34,
+                      <'CV', ~n.26, pk(~x.27), aenc(z.36, pk(~x.27)), $S.24, A.28, cls.29, 
+                       pkee.33, csig.31, cm.30>,
+                      pkee.33)
+    
+    3. $S    = $S.27
+       ~n    = ~n.29
+       ~x    = ~x.30
+       A     = A.31
+       cls   = cls.32
+       cm    = cm.33
+       csig  = csig.34
+       ct    = ct.35
+       pkee  = pk(x.50)
+       sig   = sign(<'CV', ~n.29, pk(~x.30), ct.35, $S.27, A.31, cls.32, 
+                     pk(x.50), csig.34, cm.33>,
+                    x.50)
+       z     = adec(ct.35, ~x.30)
+       z.1   = true
+    
+    4. $S    = $S.27
+       ~n    = ~n.29
+       ~x    = ~x.30
+       A     = A.31
+       cls   = cls.32
+       cm    = cm.33
+       csig  = csig.34
+       ct    = aenc(z.39, pk(~x.30))
+       pkee  = pk(x.50)
+       sig   = sign(<'CV', ~n.29, pk(~x.30), aenc(z.39, pk(~x.30)), $S.27, 
+                     A.31, cls.32, pk(x.50), csig.34, cm.33>,
+                    x.50)
+       z     = z.39
+       z.1   = true
+  */
+
+rule (modulo E) C_Fin_PQ_Commit:
+   [
+   St_WaitFin( $C, $S, <$P, $T>, ~n, 'pq', 'nonzero', key, tr ),
+   In( <'FIN', ~n, mac(key, tr)> )
+   ]
+  --[
+  Accepted( $C, $S, 'pq' ),
+  EndpointDone( $C, $S, <$P, $T>, 'full', 'pq', key ), Done( $C, $S, key ),
+  PQKey( $C, $S, key ), Caches( $C, $S, <$P, $T>, ~n ),
+  FullFinished( $C, $S, <$P, $T>, ~n, 'pq', 'nonzero', key, mac(key, tr) )
+  ]->
+   [ !Ticket( $C, $S, <$P, $T>, 'pq', h(<'res', key>) ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) C_Fin_PQ_Withdraw:
+   [
+   St_WaitFin( $C, $S, <$P, $T>, ~n, 'pq', 'zero', key, tr ),
+   In( <'FIN', ~n, mac(key, tr)> )
+   ]
+  --[
+  Accepted( $C, $S, 'pq' ),
+  EndpointDone( $C, $S, <$P, $T>, 'full', 'pq', key ), Done( $C, $S, key ),
+  PQKey( $C, $S, key ), ClearedOn( $C, $S, <$P, $T>, ~n ),
+  FullFinished( $C, $S, <$P, $T>, ~n, 'pq', 'zero', key, mac(key, tr) )
+  ]->
+   [ !Ticket( $C, $S, <$P, $T>, 'pq', h(<'res', key>) ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) C_Fin_Classical:
+   [
+   St_WaitFin( $C, $S, <$P, $T>, ~n, 'classical', cm, key, tr ),
+   In( <'FIN', ~n, mac(key, tr)> )
+   ]
+  --[
+  Accepted( $C, $S, 'classical' ),
+  EndpointDone( $C, $S, <$P, $T>, 'full', 'classical', key ),
+  Done( $C, $S, key ), ReadNoCommit( $C, $S, <$P, $T> ),
+  FullFinished( $C, $S, <$P, $T>, ~n, 'classical', cm, key, mac(key, tr) )
+  ]->
+   [ !Ticket( $C, $S, <$P, $T>, 'classical', h(<'res', key>) ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) C_Res_Hello:
+   [ !Ticket( $C, $S, <$P, $T>, cls, psk ), Fr( ~n ) ]
+  -->
+   [
+   Out( <'CHR', ~n, mac(psk, <'binder', ~n>)> ),
+   St_Res( $C, $S, <$P, $T>, cls, psk, ~n )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) S_Res:
+   [ In( <'CHR', n, mac(psk, <'binder', n>)> ), !SPsk( $S, psk ), Fr( ~ns )
+   ]
+  --[ SDone( $S, h(<'rk', psk, n, ~ns>) ) ]->
+   [ Out( <'SHR', n, ~ns, mac(psk, <'sfin', n, ~ns>)> ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) C_Res_Fin_PQ:
+   [
+   St_Res( $C, $S, <$P, $T>, 'pq', psk, ~n ),
+   In( <'SHR', ~n, ns, mac(psk, <'sfin', ~n, ns>)> )
+   ]
+  --[
+  Accepted( $C, $S, 'pq' ), Resumed( $C, $S, 'pq' ),
+  EndpointDone( $C, $S, <$P, $T>, 'resumed', 'pq', h(<'rk', psk, ~n, ns>)
+  ),
+  Done( $C, $S, h(<'rk', psk, ~n, ns>) )
+  ]->
+   [ ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) C_Res_Fin_Classical:
+   [
+   St_Res( $C, $S, <$P, $T>, 'classical', psk, ~n ),
+   In( <'SHR', ~n, ns, mac(psk, <'sfin', ~n, ns>)> )
+   ]
+  --[
+  Accepted( $C, $S, 'classical' ), Resumed( $C, $S, 'classical' ),
+  EndpointDone( $C, $S, <$P, $T>, 'resumed', 'classical',
+                h(<'rk', psk, ~n, ns>)
+  ),
+  Done( $C, $S, h(<'rk', psk, ~n, ns>) ), ReadNoCommit( $C, $S, <$P, $T> )
+  ]->
+   [ ]
+
+  /* has exactly the trivial AC variant */
+
+restriction equality:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  */
+
+restriction cache_lookup_none:
+  "∀ C S P #k.
+    (ReadNoCommit( C, S, P ) @ #k) ⇒
+    (∀ n #i.
+      ((Caches( C, S, P, n ) @ #i) ∧ (#i < #k)) ⇒
+      (∃ m #j. ((ClearedOn( C, S, P, m ) @ #j) ∧ (#i < #j)) ∧ (#j < #k)))"
+
+  /*
+  expanded formula:
+  "∀ C S P #k.
+    (ReadNoCommit( C, S, P ) @ #k) ⇒
+    (∀ n #i.
+      ((Caches( C, S, P, n ) @ #i) ∧ (#i < #k)) ⇒
+      (∃ m #j. ((ClearedOn( C, S, P, m ) @ #j) ∧ (#i < #j)) ∧ (#j < #k)))"
+  */
+
+lemma positive_renewal:
+  exists-trace
+  "∃ n m k #a #b.
+    ((((Caches( 'client', 'server', <'443', 'tls'>, n ) @ #a) ∧
+       (Caches( 'client', 'server', <'443', 'tls'>, m ) @ #b)) ∧
+      (EndpointDone( 'client', 'server', <'443', 'tls'>, 'full', 'pq', k
+       ) @ #b)) ∧
+     (#a < #b)) ∧
+    (¬(∃ h #j.
+        ((ClearedOn( 'client', 'server', <'443', 'tls'>, h ) @ #j) ∧ (#a < #j)) ∧
+        (#j < #b)))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ n m k #a #b.
+  (Caches( 'client', 'server', <'443', 'tls'>, n ) @ #a) ∧
+  (Caches( 'client', 'server', <'443', 'tls'>, m ) @ #b) ∧
+  (EndpointDone( 'client', 'server', <'443', 'tls'>, 'full', 'pq', k
+   ) @ #b)
+ ∧
+  (#a < #b) ∧
+  (∀ h #j.
+    (ClearedOn( 'client', 'server', <'443', 'tls'>, h ) @ #j)
+   ⇒
+    ((¬(#a < #j)) ∨ (¬(#j < #b))))"
+*/
+simplify
+solve( St_WaitFin( 'client', 'server', <'443', 'tls'>, ~n, 'pq',
+                   'nonzero', key, tr
+       ) ▶₀ #a )
+  case C_CV
+  solve( St_WaitFin( 'client', 'server', <'443', 'tls'>, ~n.1, 'pq',
+                     'nonzero', key, tr
+         ) ▶₀ #b )
+    case C_CV
+    solve( EndpointDone( 'client', 'server', <'443', 'tls'>, 'full', 'pq', k
+           ) @ #b )
+      case C_Fin_PQ_Commit
+      solve( splitEqs(2) )
+        case split_case_2
+        solve( splitEqs(3) )
+          case split_case_2
+          solve( !KU( sign(<'CV', ~n, pk(~x), aenc(z, pk(~x)), 'server', $A, 'pq', 
+                            pk(x.1), sign(<'tbs', 'server', pk(x.1), 'pq'>, ~kaP), 'nonzero'>,
+                           x.1)
+                 ) @ #vk.21 )
+            case Server_PQ_Commit
+            solve( !KU( sign(<'CV', ~n.1, pk(~x.1), aenc(z, pk(~x.1)), 'server', 
+                              $A.1, 'pq', pk(x.2), sign(<'tbs', 'server', pk(x.2), 'pq'>, ~kaP.1), 
+                              'nonzero'>,
+                             x.2)
+                   ) @ #vk.40 )
+              case Server_PQ_Commit
+              solve( !KU( ~n ) @ #vk.8 )
+                case C_Hello
+                solve( !KU( ~n.1 ) @ #vk.16 )
+                  case C_Hello
+                  solve( !KU( sign(<'tbs', 'server', pk(~kp), 'pq'>, ~kaP) ) @ #vk.37 )
+                    case Server_PQ_Commit
+                    solve( !KU( sign(<'tbs', 'server', pk(~kp.1), 'pq'>, ~kaP.1) ) @ #vk.46 )
+                      case Server_PQ_Commit
+                      solve( !KU( mac(h(<~ss, ~n, pk(~x), aenc(~ss, pk(~x)), 'server', $A, 
+                                         'pq', pk(~kp), sign(<'tbs', 'server', pk(~kp), 'pq'>, ~kaP), 
+                                         'nonzero'>),
+                                      <~n, pk(~x), aenc(~ss, pk(~x)), 'server', $A, 'pq', pk(~kp), 
+                                       sign(<'tbs', 'server', pk(~kp), 'pq'>, ~kaP), 'nonzero'>)
+                             ) @ #vk.22 )
+                        case Server_PQ_Commit
+                        solve( !KU( mac(h(<~ss.1, ~n.1, pk(~x.1), aenc(~ss.1, pk(~x.1)), 
+                                           'server', $A.1, 'pq', pk(~kp.1), 
+                                           sign(<'tbs', 'server', pk(~kp.1), 'pq'>, ~kaP.1), 'nonzero'>),
+                                        <~n.1, pk(~x.1), aenc(~ss.1, pk(~x.1)), 'server', $A.1, 'pq', 
+                                         pk(~kp.1), sign(<'tbs', 'server', pk(~kp.1), 'pq'>, ~kaP.1), 
+                                         'nonzero'>)
+                               ) @ #vk.25 )
+                          case Server_PQ_Commit
+                          solve( !KU( pk(~kp) ) @ #vk.40 )
+                            case Server_Keys
+                            solve( !KU( pk(~kp.1) ) @ #vk.46 )
+                              case Server_Keys
+                              solve( !KU( aenc(~ss, pk(~x)) ) @ #vk.45 )
+                                case Server_PQ_Commit
+                                solve( !KU( aenc(~ss.1, pk(~x.1)) ) @ #vk.47 )
+                                  case Server_PQ_Commit
+                                  solve( !KU( pk(~x) ) @ #vk.51 )
+                                    case C_Hello
+                                    solve( !KU( pk(~x.1) ) @ #vk.52 )
+                                      case C_Hello
+                                      SOLVED // trace found
+                                    qed
+                                  qed
+                                qed
+                              qed
+                            qed
+                          qed
+                        qed
+                      qed
+                    qed
+                  qed
+                qed
+              qed
+            qed
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+lemma positive_recovery_full:
+  exists-trace
+  "∃ n m l k #a #b #c #r #s.
+    (((((((((Caches( 'client', 'server', <'443', 'tls'>, n ) @ #a) ∧
+            (ServerSent( 'server', m, 'pq', 'zero' ) @ #r)) ∧
+           (ClearedOn( 'client', 'server', <'443', 'tls'>, m ) @ #b)) ∧
+          (ServerSent( 'server', l, 'classical', 'none' ) @ #s)) ∧
+         (SDone( 'server', k ) @ #s)) ∧
+        (EndpointDone( 'client', 'server', <'443', 'tls'>, 'full', 'classical', k
+         ) @ #c)) ∧
+       (#a < #r)) ∧
+      (#r < #b)) ∧
+     (#b < #s)) ∧
+    (#s < #c)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ n m l k #a #b #c #r #s.
+  (Caches( 'client', 'server', <'443', 'tls'>, n ) @ #a) ∧
+  (ServerSent( 'server', m, 'pq', 'zero' ) @ #r) ∧
+  (ClearedOn( 'client', 'server', <'443', 'tls'>, m ) @ #b) ∧
+  (ServerSent( 'server', l, 'classical', 'none' ) @ #s) ∧
+  (SDone( 'server', k ) @ #s) ∧
+  (EndpointDone( 'client', 'server', <'443', 'tls'>, 'full', 'classical', k
+   ) @ #c)
+ ∧
+  (#a < #r) ∧ (#r < #b) ∧ (#b < #s) ∧ (#s < #c)"
+*/
+by sorry
+
+lemma positive_recovery_resumed:
+  exists-trace
+  "∃ n m k #a #b #c #r #s.
+    ((((((((Caches( 'client', 'server', <'443', 'tls'>, n ) @ #a) ∧
+           (ServerSent( 'server', m, 'pq', 'zero' ) @ #r)) ∧
+          (ClearedOn( 'client', 'server', <'443', 'tls'>, m ) @ #b)) ∧
+         (SDone( 'server', k ) @ #s)) ∧
+        (EndpointDone( 'client', 'server', <'443', 'tls'>, 'resumed',
+                       'classical', k
+         ) @ #c)) ∧
+       (#a < #r)) ∧
+      (#r < #b)) ∧
+     (#b < #s)) ∧
+    (#s < #c)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ n m k #a #b #c #r #s.
+  (Caches( 'client', 'server', <'443', 'tls'>, n ) @ #a) ∧
+  (ServerSent( 'server', m, 'pq', 'zero' ) @ #r) ∧
+  (ClearedOn( 'client', 'server', <'443', 'tls'>, m ) @ #b) ∧
+  (SDone( 'server', k ) @ #s) ∧
+  (EndpointDone( 'client', 'server', <'443', 'tls'>, 'resumed',
+                 'classical', k
+   ) @ #c)
+ ∧
+  (#a < #r) ∧ (#r < #b) ∧ (#b < #s) ∧ (#s < #c)"
+*/
+by sorry
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.12.0
+Maude version 3.5.1
+Git revision: UNKNOWN, branch: UNKNOWN
+Compiled at: 2026-03-08 09:49:47.765662 UTC
+*/
+
+end
+
+==============================================================================
+summary of summaries:
+
+analyzed: inputs/public_renewal_recovery.spthy
+
+  processing time: 15.64s
+  
+  positive_renewal (exists-trace): verified (21 steps)
+  positive_recovery_full (exists-trace): analysis incomplete (1 steps)
+  positive_recovery_resumed (exists-trace): analysis incomplete (1 steps)
+
+==============================================================================

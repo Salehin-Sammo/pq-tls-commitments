@@ -1,0 +1,6 @@
+OpenSSL 3.6.3 9 Jun 2026 (Library: OpenSSL 3.6.3 9 Jun 2026)
+Message                 Full Resumed
+Certificate             1 0
+CertificateVerify       1 0
+Finished                2 2
+CONFIRMED: a verified full session resumed with no Certificate or CertificateVerify message.

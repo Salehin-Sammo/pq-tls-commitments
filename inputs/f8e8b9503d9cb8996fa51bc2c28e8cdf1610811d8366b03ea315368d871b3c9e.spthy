@@ -1,0 +1,285 @@
+theory KeyedCommitment
+begin
+
+/*
+  Unbounded model with key exchange, Finished, ticket-based resumption and a port-keyed cache.
+  Based on the retained 25 November theory; observation-only extension, 29 November 2026.
+
+  Key exchange is a KEM built from asymmetric encryption: the client sends an ephemeral public
+  key and the server encapsulates a fresh secret to it. The CRQC is assumed NOT to break the key
+  exchange (hybrid or ML-KEM key exchange is assumed deployed); it breaks classical signature
+  keys only. The session key and the resumption secret are derived from the KEM secret and the
+  transcript. Finished is a MAC over the transcript under the session key.
+
+  The cache is the history of Caches and ClearedOn actions, keyed by client, server identity and
+  port. A read is constrained by that history. No rule accepts a credential without a read; the
+  design choices differ only in WHEN the read or write happens and WHICH key it uses.
+*/
+
+builtins: signing, asymmetric-encryption, hashing
+functions: mac/2
+
+rule Anchor_Setup:
+  [ Fr(~kaC), Fr(~kaP) ]
+  -->
+  [ !Anchor($A, 'classical', ~kaC), !Anchor($A, 'pq', ~kaP)
+  , !Trusted($A, 'classical', pk(~kaC)), !Trusted($A, 'pq', pk(~kaP))
+  , Out(pk(~kaC)), Out(pk(~kaP)) ]
+
+rule Server_Keys:
+  [ Fr(~kc), Fr(~kp), !Anchor($A, 'classical', ~kaC), !Anchor($A, 'pq', ~kaP) ]
+  -->
+  [ !LtkC($S, ~kc), !LtkP($S, ~kp)
+  , !CertC($S, $A, pk(~kc), sign(<'tbs', $S, pk(~kc), 'classical'>, ~kaC))
+  , !CertP($S, $A, pk(~kp), sign(<'tbs', $S, pk(~kp), 'pq'>, ~kaP))
+  , Out(pk(~kc)), Out(pk(~kp)) ]
+
+#ifdef not NO_CRQC
+rule CRQC_Break_Classical:
+  [ !LtkC($S, ~kc) ] --[ CRQCBreak($S) ]-> [ Out(~kc) ]
+
+rule CRQC_Break_Anchor:
+  [ !Anchor($A, 'classical', ~kaC) ] --> [ Out(~kaC) ]
+#endif
+
+// ---------------------------------------------------------------- honest server, full handshake
+rule Server_PQ_Commit:
+  let ct = aenc(~ss, epk)
+      tr = <n, epk, ct, $S, $A, 'pq', pkee, csig, 'nonzero'>
+      key = h(<~ss, tr>)
+  in
+  [ In(<'CH', n, epk>), Fr(~ss), !LtkP($S, ~kp), !CertP($S, $A, pkee, csig) ]
+  --[ServerSent($S, n, 'pq', 'nonzero'), SDone($S, key), ServerFinished($S,n,'pq',mac(key,tr))]->
+  [ Out(<'CERT', $S, $A, 'pq', pkee, csig, 'nonzero', ct>)
+  , Out(<'CV', $S, n, sign(<'CV', tr>, ~kp)>)
+  , Out(<'FIN', n, mac(key, tr)>)
+  , !SPsk($S, h(<'res', key>)) ]
+
+rule Server_PQ_Withdraw:
+  let ct = aenc(~ss, epk)
+      tr = <n, epk, ct, $S, $A, 'pq', pkee, csig, 'zero'>
+      key = h(<~ss, tr>)
+  in
+  [ In(<'CH', n, epk>), Fr(~ss), !LtkP($S, ~kp), !CertP($S, $A, pkee, csig) ]
+  --[ServerSent($S, n, 'pq', 'zero'), SDone($S, key), ServerFinished($S,n,'pq',mac(key,tr))]->
+  [ Out(<'CERT', $S, $A, 'pq', pkee, csig, 'zero', ct>)
+  , Out(<'CV', $S, n, sign(<'CV', tr>, ~kp)>)
+  , Out(<'FIN', n, mac(key, tr)>)
+  , !SPsk($S, h(<'res', key>)) ]
+
+rule Server_Classical:
+  let ct = aenc(~ss, epk)
+      tr = <n, epk, ct, $S, $A, 'classical', pkee, csig, 'none'>
+      key = h(<~ss, tr>)
+  in
+  [ In(<'CH', n, epk>), Fr(~ss), !LtkC($S, ~kc), !CertC($S, $A, pkee, csig) ]
+  --[ServerSent($S, n, 'classical', 'none'), SDone($S, key), ServerFinished($S,n,'classical',mac(key,tr))]->
+  [ Out(<'CERT', $S, $A, 'classical', pkee, csig, 'none', ct>)
+  , Out(<'CV', $S, n, sign(<'CV', tr>, ~kc)>)
+  , Out(<'FIN', n, mac(key, tr)>)
+  , !SPsk($S, h(<'res', key>)) ]
+
+// ---------------------------------------------------------------- client, full handshake
+rule C_Hello:
+  [ Fr(~n), Fr(~x) ]
+  --[ SentCH($C, $S, $P, ~n) ]->
+  [ Out(<'CH', ~n, pk(~x)>), St_WaitCert($C, $S, $P, ~n, ~x) ]
+
+#ifdef STALE_CHECK
+// (D5) the cache is read when the Certificate arrives, not when the handshake completes
+rule C_RecvCert_Classical:
+  [ St_WaitCert($C, $S, $P, ~n, ~x), In(<'CERT', $S, A, 'classical', pkee, csig, cm, ct>), !Trusted(A, 'classical', pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, 'classical'>, pka), true), ReadNoCommit($C, $S, $P) ]->
+  [ St_WaitCV($C, $S, $P, ~n, ~x, 'classical', A, pkee, csig, cm, ct) ]
+#else
+rule C_RecvCert_Classical:
+  [ St_WaitCert($C, $S, $P, ~n, ~x), In(<'CERT', $S, A, 'classical', pkee, csig, cm, ct>), !Trusted(A, 'classical', pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, 'classical'>, pka), true) ]->
+  [ St_WaitCV($C, $S, $P, ~n, ~x, 'classical', A, pkee, csig, cm, ct) ]
+#endif
+
+rule C_RecvCert_PQ:
+  [ St_WaitCert($C, $S, $P, ~n, ~x), In(<'CERT', $S, A, 'pq', pkee, csig, cm, ct>), !Trusted(A, 'pq', pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, 'pq'>, pka), true) ]->
+  [ St_WaitCV($C, $S, $P, ~n, ~x, 'pq', A, pkee, csig, cm, ct) ]
+
+#ifdef WRITE_UNAUTH
+// (D1) record on receipt of the Certificate message
+rule C_Write_OnReceipt:
+  [ St_WaitCert($C, $S, $P, ~n, ~x), In(<'CERT', $S, A, 'pq', pkee, csig, 'nonzero', ct>) ]
+  --[ Caches($C, $S, $P, ~n) ]->
+  [ ]
+#endif
+
+#ifdef CLEAR_UNAUTH
+// (D2) apply a withdrawal on receipt of the Certificate message
+rule C_Clear_OnReceipt:
+  [ St_WaitCert($C, $S, $P, ~n, ~x), In(<'CERT', $S, A, 'pq', pkee, csig, 'zero', ct>) ]
+  --[ ClearedOn($C, $S, $P, ~n) ]->
+  [ ]
+#endif
+
+rule C_CV:
+  let tr = <~n, pk(~x), ct, $S, A, cls, pkee, csig, cm> in
+  [ St_WaitCV($C, $S, $P, ~n, ~x, cls, A, pkee, csig, cm, ct), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', tr>, pkee), true) ]->
+  [ St_WaitFin($C, $S, $P, ~n, cls, cm, h(<adec(ct, ~x), tr>), tr) ]
+
+rule C_Fin_PQ_Commit:
+  [ St_WaitFin($C, $S, $P, ~n, 'pq', 'nonzero', key, tr), In(<'FIN', ~n, mac(key, tr)>) ]
+  --[Accepted($C, $S, 'pq'), Done($C, $S, key), PQKey($C, $S, key), Caches($C, $S, $P, ~n), FullFinished($C,$S,$P,~n,'pq','nonzero',key,mac(key,tr))]->
+  [ !Ticket($C, $S, $P, 'pq', h(<'res', key>)) ]
+
+rule C_Fin_PQ_Withdraw:
+  [ St_WaitFin($C, $S, $P, ~n, 'pq', 'zero', key, tr), In(<'FIN', ~n, mac(key, tr)>) ]
+  --[Accepted($C, $S, 'pq'), Done($C, $S, key), PQKey($C, $S, key), ClearedOn($C, $S, $P, ~n), FullFinished($C,$S,$P,~n,'pq','zero',key,mac(key,tr))]->
+  [ !Ticket($C, $S, $P, 'pq', h(<'res', key>)) ]
+
+#ifdef STALE_CHECK
+rule C_Fin_Classical:
+  [ St_WaitFin($C, $S, $P, ~n, 'classical', cm, key, tr), In(<'FIN', ~n, mac(key, tr)>) ]
+  --[Accepted($C, $S, 'classical'), Done($C, $S, key), FullFinished($C,$S,$P,~n,'classical',cm,key,mac(key,tr))]->
+  [ !Ticket($C, $S, $P, 'classical', h(<'res', key>)) ]
+#else
+rule C_Fin_Classical:
+  [ St_WaitFin($C, $S, $P, ~n, 'classical', cm, key, tr), In(<'FIN', ~n, mac(key, tr)>) ]
+  --[Accepted($C, $S, 'classical'), Done($C, $S, key), ReadNoCommit($C, $S, $P), FullFinished($C,$S,$P,~n,'classical',cm,key,mac(key,tr))]->
+  [ !Ticket($C, $S, $P, 'classical', h(<'res', key>)) ]
+#endif
+
+// ---------------------------------------------------------------- resumption
+rule C_Res_Hello:
+  [ !Ticket($C, $S, $P, cls, psk), Fr(~n) ]
+  -->
+  [ Out(<'CHR', ~n, mac(psk, <'binder', ~n>)>), St_Res($C, $S, $P, cls, psk, ~n) ]
+
+rule S_Res:
+  [ In(<'CHR', n, mac(psk, <'binder', n>)>), !SPsk($S, psk), Fr(~ns) ]
+  --[ SDone($S, h(<'rk', psk, n, ~ns>)) ]->
+  [ Out(<'SHR', n, ~ns, mac(psk, <'sfin', n, ~ns>)>) ]
+
+rule C_Res_Fin_PQ:
+  [ St_Res($C, $S, $P, 'pq', psk, ~n), In(<'SHR', ~n, ns, mac(psk, <'sfin', ~n, ns>)>) ]
+  --[ Accepted($C, $S, 'pq'), Resumed($C, $S, 'pq'), Done($C, $S, h(<'rk', psk, ~n, ns>)) ]->
+  [ ]
+
+#ifdef RESUME_UNGUARDED
+// (D4) a resumed handshake carries no Certificate, so the per-certificate check never runs
+rule C_Res_Fin_Classical:
+  [ St_Res($C, $S, $P, 'classical', psk, ~n), In(<'SHR', ~n, ns, mac(psk, <'sfin', ~n, ns>)>) ]
+  --[ Accepted($C, $S, 'classical'), Resumed($C, $S, 'classical'), Done($C, $S, h(<'rk', psk, ~n, ns>)) ]->
+  [ ]
+#else
+rule C_Res_Fin_Classical:
+  [ St_Res($C, $S, $P, 'classical', psk, ~n), In(<'SHR', ~n, ns, mac(psk, <'sfin', ~n, ns>)>) ]
+  --[ Accepted($C, $S, 'classical'), Resumed($C, $S, 'classical'), Done($C, $S, h(<'rk', psk, ~n, ns>))
+    , ReadNoCommit($C, $S, $P) ]->
+  [ ]
+#endif
+
+restriction equality:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+// (D3) which key does the read use?
+#ifdef PORT_SCOPED
+// keyed by identity AND port: a read on port P sees only writes made on port P
+restriction cache_lookup_none:
+  "All C S P #k. ReadNoCommit(C,S,P) @ k ==>
+     (All n #i. Caches(C,S,P,n) @ i & i < k ==> (Ex m #j. ClearedOn(C,S,P,m) @ j & i < j & j < k))"
+#else
+// keyed by identity: one entry per server name, whatever the port
+restriction cache_lookup_none:
+  "All C S P #k. ReadNoCommit(C,S,P) @ k ==>
+     (All Q n #i. Caches(C,S,Q,n) @ i & i < k ==> (Ex R m #j. ClearedOn(C,S,R,m) @ j & i < j & j < k))"
+#endif
+
+// ================================================================ sanity
+lemma full_pq_reachable:
+  exists-trace
+  "Ex C S k #i #j. Done(C,S,k) @ i & SDone(S,k) @ j & Accepted(C,S,'pq') @ i"
+
+lemma resumed_pq_reachable:
+  exists-trace
+  "Ex C S k #i #j. Done(C,S,k) @ i & SDone(S,k) @ j & Resumed(C,S,'pq') @ i"
+
+lemma resumed_classical_reachable:
+  exists-trace
+  "Ex C S k #i #j. Done(C,S,k) @ i & SDone(S,k) @ j & Resumed(C,S,'classical') @ i"
+
+lemma withdraw_then_classical_reachable:
+  exists-trace
+  "Ex C S P n Q m #a #b #c.
+     Caches(C,S,P,n) @ a & ClearedOn(C,S,Q,m) @ b & Accepted(C,S,'classical') @ c & a < b & b < c"
+
+// ================================================================ properties
+// ---- helper lemmas, each proved on its own and then reused
+lemma clear_is_genuine [reuse]:
+  "All C S P m #c. ClearedOn(C,S,P,m) @ c ==> (Ex #j. ServerSent(S, m, 'pq', 'zero') @ j & j < c)"
+
+lemma commitment_is_genuine [reuse]:
+  "All C S P n #i. Caches(C,S,P,n) @ i ==> (Ex #j. ServerSent(S, n, 'pq', 'nonzero') @ j & j < i)"
+
+lemma pq_key_agreement:
+  "All C S key #t. PQKey(C,S,key) @ t ==> (Ex #j. SDone(S, key) @ j & j < t)"
+
+lemma pq_key_secret:
+  "All C S key #t #j. PQKey(C,S,key) @ t & K(key) @ j ==> F"
+
+lemma pq_psk_secret:
+  "All C S key #t #j. PQKey(C,S,key) @ t & K(h(<'res', key>)) @ j ==> F"
+
+lemma pq_resumed_agreement:
+  "All C S key #t. Resumed(C,S,'pq') @ t & Done(C,S,key) @ t ==> (Ex #j. SDone(S, key) @ j & j < t)"
+
+// Policy: no classical acceptance while a commitment is in force.
+lemma commitment_enforced:
+  "All C S P n #i #k.
+     ( Caches(C,S,P,n) @ i & Accepted(C,S,'classical') @ k & i < k )
+     ==> (Ex Q m #c #j. ClearedOn(C,S,Q,m) @ c & i < c & c < k
+                      & ServerSent(S, m, 'pq', 'zero') @ j & j < c)"
+
+// Security: while a commitment is in force, every session the client completes with S, by a
+// full handshake or by resumption, is one the genuine server also completed with the same key.
+lemma committed_sessions_authenticated:
+  "All C S P n key #i #t.
+     ( Caches(C,S,P,n) @ i & Done(C,S,key) @ t & i < t )
+     ==> (Ex #j. SDone(S, key) @ j & j < t)
+       | (Ex Q m #c #j. ClearedOn(C,S,Q,m) @ c & i < c & c < t
+                      & ServerSent(S, m, 'pq', 'zero') @ j & j < c)"
+
+// The bounded model's form of the policy property: the server SENT a withdrawal after the
+// commitment was recorded. Expected to fail here, because a withdrawal sent to a handshake that
+// began before the commitment can be applied after it.
+lemma withdrawal_sent_after_commitment:
+  "All C S P n #i #k.
+     ( Caches(C,S,P,n) @ i & Accepted(C,S,'classical') @ k & i < k )
+     ==> (Ex m #j. ServerSent(S, m, 'pq', 'zero') @ j & i < j & j < k)"
+
+// Observations below do not constrain or change protocol transitions.
+lemma pq_finished_provenance:
+  "All C S P n cm key fin #i.
+    FullFinished(C,S,P,n,'pq',cm,key,fin) @ i ==>
+    (Ex #j. ServerFinished(S,n,'pq',fin) @ j & j < i)"
+
+lemma completed_withdrawal_lifecycle:
+  exists-trace
+  "Ex n m l k1 k2 k3 f1 f2 f3 #a #b #c.
+    FullFinished('audit_client','audit_server','443',n,'pq','nonzero',k1,f1) @ a
+    & Caches('audit_client','audit_server','443',n) @ a
+    & FullFinished('audit_client','audit_server','443',m,'pq','zero',k2,f2) @ b
+    & ClearedOn('audit_client','audit_server','443',m) @ b
+    & FullFinished('audit_client','audit_server','443',l,'classical','none',k3,f3) @ c
+    & a < b & b < c"
+
+lemma delayed_withdrawal_lifecycle:
+  exists-trace
+  "Ex n m l k1 k2 k3 f1 f2 f3 #a #b #c #sent.
+    FullFinished('audit_client','audit_server','443',n,'pq','nonzero',k1,f1) @ a
+    & Caches('audit_client','audit_server','443',n) @ a
+    & FullFinished('audit_client','audit_server','443',m,'pq','zero',k2,f2) @ b
+    & ClearedOn('audit_client','audit_server','443',m) @ b
+    & FullFinished('audit_client','audit_server','443',l,'classical','none',k3,f3) @ c
+    & ServerSent('audit_server',m,'pq','zero') @ sent
+    & sent < a & a < b & b < c"
+
+end

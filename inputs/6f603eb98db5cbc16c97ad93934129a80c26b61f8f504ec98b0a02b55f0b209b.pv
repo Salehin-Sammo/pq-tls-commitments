@@ -1,0 +1,68 @@
+(* MUTATION of pop_liveness.pv: the anchor's authorisation guard is removed.
+
+   Deletes 'get holds(=id, =ee) in' from Anchor. Expected: both possession and injective
+   agreement falsify.
+ *)
+
+free net: channel.
+free c0: bitstring.
+free srvid: bitstring.
+type cls.
+const classical, pq: cls.
+type sskey.
+type spkey.
+fun spk(sskey): spkey.
+fun sign(bitstring, sskey): bitstring.
+reduc forall m: bitstring, k: sskey; checksign(sign(m, k), spk(k)) = m.
+fun cert(bitstring, spkey, cls): bitstring [data].
+fun cv(bitstring, bitstring): bitstring [data].
+table trusts(bitstring, spkey, cls).
+table holds(bitstring, spkey).
+event Completed(bitstring, bitstring, spkey, cls, spkey, bitstring).
+event ConfiguredTrust(bitstring, spkey, cls).
+event Certified(spkey, bitstring, spkey).
+event ServerHolds(bitstring, spkey).
+event ServerRan(bitstring, spkey, bitstring).
+
+(* non-injective possession *)
+query c: bitstring, s: bitstring, a: spkey, k: cls, ee: spkey, n: bitstring;
+  event(Completed(c,s,a,k,ee,n)) ==> event(ServerHolds(s,ee)).
+(* THE THIRD PROPERTY: injective agreement with a LIVE peer that holds the key *)
+query c: bitstring, s: bitstring, a: spkey, k: cls, ee: spkey, n: bitstring;
+  inj-event(Completed(c,s,a,k,ee,n)) ==> inj-event(ServerRan(s,ee,n)).
+query c: bitstring, s: bitstring, a: spkey, ee: spkey, n: bitstring; event(Completed(c,s,a,pq,ee,n)).
+
+let GenuineServer(sid: bitstring) =
+  new ee_sk: sskey;
+  event ServerHolds(sid, spk(ee_sk));
+  insert holds(sid, spk(ee_sk));
+  out(net, (sid, spk(ee_sk)));
+  !( in(net, n: bitstring);
+     event ServerRan(sid, spk(ee_sk), n);
+     out(net, sign(cv(n, sid), ee_sk)) ).
+
+let Anchor(ask: sskey, k: cls) =
+  in(net, (id: bitstring, ee: spkey));
+
+  event Certified(spk(ask), id, ee);
+  out(net, (id, ee, sign(cert(id, ee, k), ask))).
+
+let Client(c: bitstring) =
+  new n: bitstring;
+  out(net, (c, n));
+  in(net, (s: bitstring, ee: spkey, a: spkey, k: cls, sig: bitstring, cvsig: bitstring));
+  get trusts(=c, =a, =k) in
+  if checksign(sig, a) = cert(s, ee, k) then
+  if checksign(cvsig, ee) = cv(n, s) then
+  event Completed(c, s, a, k, ee, n).
+
+let CRQC(ask: sskey, k: cls) = if k = classical then out(net, ask).
+
+process
+  new pq_ask: sskey; new cl_ask: sskey; new untrusted_ask: sskey;
+  out(net, (spk(pq_ask), spk(cl_ask), spk(untrusted_ask)));
+  event ConfiguredTrust(c0, spk(pq_ask), pq);
+  insert trusts(c0, spk(pq_ask), pq);
+  out(net, untrusted_ask);
+  ( !GenuineServer(srvid) | !Anchor(pq_ask, pq) | !Anchor(cl_ask, classical)
+  | !Client(c0) | CRQC(cl_ask, classical) )

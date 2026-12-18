@@ -1,0 +1,66 @@
+[
+  {
+    "status": "OK",
+    "timeout_s": 120.0,
+    "elapsed_s": 34.706,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "commitment_binds_agreement",
+        "verdict": "VERIFIED",
+        "steps": 657
+      }
+    ],
+    "flags": [],
+    "heuristic": "I",
+    "sha256": "0f4f34ea1ca075042c3eff65544eda60241911d44fc113cf776e4c6e1a7560c0",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "run": "credential-051",
+    "case": "policy-chain-followup/00-mutant",
+    "input": "inputs/0f4f34ea1ca075042c3eff65544eda60241911d44fc113cf776e4c6e1a7560c0.spthy",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=commitment_binds_agreement",
+      "--heuristic=I",
+      "inputs/0f4f34ea1ca075042c3eff65544eda60241911d44fc113cf776e4c6e1a7560c0.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "stdout": "logs/credential-051.stdout.txt",
+    "stderr": "logs/credential-051.stderr.txt"
+  },
+  {
+    "status": "OK",
+    "timeout_s": 120.0,
+    "elapsed_s": 87.349,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "commitment_binds_agreement",
+        "verdict": "FALSIFIED",
+        "steps": 19
+      }
+    ],
+    "flags": [],
+    "heuristic": "I",
+    "sha256": "4fdc026293d43513c5e15d281c2be7121f80c56011a75b5e390c1f85b7e642a4",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "run": "credential-052",
+    "case": "policy-chain-followup/01-mutant",
+    "input": "inputs/4fdc026293d43513c5e15d281c2be7121f80c56011a75b5e390c1f85b7e642a4.spthy",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=commitment_binds_agreement",
+      "--heuristic=I",
+      "inputs/4fdc026293d43513c5e15d281c2be7121f80c56011a75b5e390c1f85b7e642a4.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "stdout": "logs/credential-052.stdout.txt",
+    "stderr": "logs/credential-052.stderr.txt"
+  }
+]

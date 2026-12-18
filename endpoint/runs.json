@@ -1,0 +1,956 @@
+[
+  {
+    "run": "Sequential_01",
+    "input": "sequential_ec3898ada4d7.spthy",
+    "sha256": "ec3898ada4d7720a4074208e752b0d82779cd21dd385c6bf389a28b186c10b1b",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=clear_is_genuine",
+      "--heuristic=S",
+      "inputs/sequential_ec3898ada4d7.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 3.469,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "clear_is_genuine",
+        "verdict": "VERIFIED",
+        "steps": 15
+      }
+    ]
+  },
+  {
+    "run": "Sequential_02",
+    "input": "sequential_83f3304e4896.spthy",
+    "sha256": "83f3304e4896d63acc439e57be5fe8c869edc6d3b352fff63b2245d2ab910f08",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=commitment_is_genuine",
+      "--heuristic=S",
+      "inputs/sequential_83f3304e4896.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 3.482,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "commitment_is_genuine",
+        "verdict": "VERIFIED",
+        "steps": 15
+      }
+    ]
+  },
+  {
+    "run": "Sequential_03",
+    "input": "sequential_7e92479b95ae.spthy",
+    "sha256": "7e92479b95ae91a3de3aaffd6b4ca22d01d58beeb279147afe604bca6d883719",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=pq_key_agreement",
+      "--heuristic=S",
+      "inputs/sequential_7e92479b95ae.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 4.733,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "pq_key_agreement",
+        "verdict": "VERIFIED",
+        "steps": 36
+      }
+    ]
+  },
+  {
+    "run": "Sequential_04",
+    "input": "sequential_02f6c865c6ff.spthy",
+    "sha256": "02f6c865c6ffb0561561ba122ab66b8efde75a554759a0c1970560d44d229245",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=pq_key_secret",
+      "--heuristic=S",
+      "inputs/sequential_02f6c865c6ff.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 3.786,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "pq_key_secret",
+        "verdict": "VERIFIED",
+        "steps": 22
+      }
+    ]
+  },
+  {
+    "run": "Sequential_05",
+    "input": "sequential_c9297efbe95f.spthy",
+    "sha256": "c9297efbe95f52e65dceb40318b063741f851229890e365c2b1605cb0c5d73f6",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=pq_psk_secret",
+      "--heuristic=S",
+      "inputs/sequential_c9297efbe95f.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 3.468,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "pq_psk_secret",
+        "verdict": "VERIFIED",
+        "steps": 24
+      }
+    ]
+  },
+  {
+    "run": "Sequential_06",
+    "input": "sequential_12847e999bb0.spthy",
+    "sha256": "12847e999bb0e499af6eb9b4cbcadb67d551440a49833d7aa83f433184fbe6d7",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=pq_resumed_agreement",
+      "--heuristic=S",
+      "inputs/sequential_12847e999bb0.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 4.689,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "pq_resumed_agreement",
+        "verdict": "VERIFIED",
+        "steps": 33
+      }
+    ]
+  },
+  {
+    "run": "Sequential_07",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=endpoint_binding",
+      "--heuristic=S",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "OK",
+    "elapsed_s": 2.692,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "endpoint_binding",
+        "verdict": "VERIFIED",
+        "steps": 5
+      }
+    ]
+  },
+  {
+    "run": "Sequential_08",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=endpoint_agreement",
+      "--heuristic=S",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "OK",
+    "elapsed_s": 2.396,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "endpoint_agreement",
+        "verdict": "VERIFIED",
+        "steps": 8
+      }
+    ]
+  },
+  {
+    "run": "Sequential_09",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=endpoint_coverage",
+      "--heuristic=S",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "OK",
+    "elapsed_s": 2.339,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "endpoint_coverage",
+        "verdict": "VERIFIED",
+        "steps": 7
+      }
+    ]
+  },
+  {
+    "run": "Sequential_10",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=active_full",
+      "--heuristic=S",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "TIMEOUT",
+    "elapsed_s": 45.014,
+    "returncode": -9,
+    "results": []
+  },
+  {
+    "run": "Sequential_11",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=active_resume",
+      "--heuristic=S",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "OK",
+    "elapsed_s": 19.116,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "active_resume",
+        "verdict": "VERIFIED",
+        "steps": 46
+      }
+    ]
+  },
+  {
+    "run": "Sequential_12",
+    "input": "sequential_ec3898ada4d7.spthy",
+    "sha256": "ec3898ada4d7720a4074208e752b0d82779cd21dd385c6bf389a28b186c10b1b",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=clear_is_genuine",
+      "--heuristic=S",
+      "inputs/sequential_ec3898ada4d7.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 3.222,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "clear_is_genuine",
+        "verdict": "VERIFIED",
+        "steps": 15
+      }
+    ]
+  },
+  {
+    "run": "Sequential_13",
+    "input": "sequential_83f3304e4896.spthy",
+    "sha256": "83f3304e4896d63acc439e57be5fe8c869edc6d3b352fff63b2245d2ab910f08",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=commitment_is_genuine",
+      "--heuristic=S",
+      "inputs/sequential_83f3304e4896.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 3.125,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "commitment_is_genuine",
+        "verdict": "VERIFIED",
+        "steps": 15
+      }
+    ]
+  },
+  {
+    "run": "Sequential_14",
+    "input": "sequential_7e92479b95ae.spthy",
+    "sha256": "7e92479b95ae91a3de3aaffd6b4ca22d01d58beeb279147afe604bca6d883719",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=pq_key_agreement",
+      "--heuristic=S",
+      "inputs/sequential_7e92479b95ae.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 4.422,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "pq_key_agreement",
+        "verdict": "VERIFIED",
+        "steps": 36
+      }
+    ]
+  },
+  {
+    "run": "Sequential_15",
+    "input": "sequential_02f6c865c6ff.spthy",
+    "sha256": "02f6c865c6ffb0561561ba122ab66b8efde75a554759a0c1970560d44d229245",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=pq_key_secret",
+      "--heuristic=S",
+      "inputs/sequential_02f6c865c6ff.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 3.329,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "pq_key_secret",
+        "verdict": "VERIFIED",
+        "steps": 22
+      }
+    ]
+  },
+  {
+    "run": "Sequential_16",
+    "input": "sequential_c9297efbe95f.spthy",
+    "sha256": "c9297efbe95f52e65dceb40318b063741f851229890e365c2b1605cb0c5d73f6",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=pq_psk_secret",
+      "--heuristic=S",
+      "inputs/sequential_c9297efbe95f.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 3.747,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "pq_psk_secret",
+        "verdict": "VERIFIED",
+        "steps": 24
+      }
+    ]
+  },
+  {
+    "run": "Sequential_17",
+    "input": "sequential_12847e999bb0.spthy",
+    "sha256": "12847e999bb0e499af6eb9b4cbcadb67d551440a49833d7aa83f433184fbe6d7",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=pq_resumed_agreement",
+      "--heuristic=S",
+      "inputs/sequential_12847e999bb0.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 75,
+    "status": "OK",
+    "elapsed_s": 4.146,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "pq_resumed_agreement",
+        "verdict": "VERIFIED",
+        "steps": 33
+      }
+    ]
+  },
+  {
+    "run": "Sequential_18",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=endpoint_binding",
+      "--heuristic=S",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "OK",
+    "elapsed_s": 2.542,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "endpoint_binding",
+        "verdict": "VERIFIED",
+        "steps": 5
+      }
+    ]
+  },
+  {
+    "run": "Sequential_19",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=endpoint_agreement",
+      "--heuristic=S",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "OK",
+    "elapsed_s": 2.539,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "endpoint_agreement",
+        "verdict": "VERIFIED",
+        "steps": 8
+      }
+    ]
+  },
+  {
+    "run": "Sequential_20",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=endpoint_coverage",
+      "--heuristic=S",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "OK",
+    "elapsed_s": 2.472,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "endpoint_coverage",
+        "verdict": "VERIFIED",
+        "steps": 7
+      }
+    ]
+  },
+  {
+    "run": "Sequential_21",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=active_full",
+      "--heuristic=S",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "TIMEOUT",
+    "elapsed_s": 45.014,
+    "returncode": -9,
+    "results": []
+  },
+  {
+    "run": "Sequential_22",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=active_resume",
+      "--heuristic=S",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "OK",
+    "elapsed_s": 19.978,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "active_resume",
+        "verdict": "VERIFIED",
+        "steps": 46
+      }
+    ]
+  },
+  {
+    "run": "Repeat_01",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=active_full",
+      "--heuristic=s",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "TIMEOUT",
+    "elapsed_s": 45.016,
+    "returncode": -9,
+    "results": []
+  },
+  {
+    "run": "Repeat_02",
+    "input": "sequential_840224da8350.spthy",
+    "sha256": "840224da83501e444560d8b0ee688d52ff30291ad1cd30b52050892652c9986f",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=active_full",
+      "--heuristic=s",
+      "inputs/sequential_840224da8350.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "TIMEOUT",
+    "elapsed_s": 45.015,
+    "returncode": -9,
+    "results": []
+  },
+  {
+    "run": "Positive_01",
+    "input": "public_renewal_recovery.spthy",
+    "sha256": "c97b7a526ec4367298ed60d2a06e23ddc5d09a42518c9e3900b29a72ac625931",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=positive_renewal",
+      "--heuristic=s",
+      "inputs/public_renewal_recovery.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 40,
+    "status": "OK",
+    "elapsed_s": 15.697,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "positive_renewal",
+        "verdict": "VERIFIED",
+        "steps": 21
+      }
+    ]
+  },
+  {
+    "run": "Positive_02",
+    "input": "public_renewal_recovery.spthy",
+    "sha256": "c97b7a526ec4367298ed60d2a06e23ddc5d09a42518c9e3900b29a72ac625931",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=positive_recovery_full",
+      "--heuristic=s",
+      "inputs/public_renewal_recovery.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 40,
+    "status": "TIMEOUT",
+    "elapsed_s": 40.035,
+    "returncode": -9,
+    "results": []
+  },
+  {
+    "run": "Positive_03",
+    "input": "public_renewal_recovery.spthy",
+    "sha256": "c97b7a526ec4367298ed60d2a06e23ddc5d09a42518c9e3900b29a72ac625931",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=positive_recovery_resumed",
+      "--heuristic=s",
+      "inputs/public_renewal_recovery.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 40,
+    "status": "TIMEOUT",
+    "elapsed_s": 40.021,
+    "returncode": -9,
+    "results": []
+  },
+  {
+    "run": "Witness_01",
+    "input": "delivery_recovery.spthy",
+    "sha256": "1fc094fd6ef4640c37999a0fb6ac7d710ffa446504ef906de6cbf31561a0d197",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=positive_recovery_full",
+      "--heuristic=s",
+      "inputs/delivery_recovery.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 35,
+    "status": "OK",
+    "elapsed_s": 2.32,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "positive_recovery_full",
+        "verdict": "VERIFIED",
+        "steps": 18
+      }
+    ]
+  },
+  {
+    "run": "Witness_02",
+    "input": "delivery_recovery.spthy",
+    "sha256": "1fc094fd6ef4640c37999a0fb6ac7d710ffa446504ef906de6cbf31561a0d197",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=positive_recovery_resumed",
+      "--heuristic=s",
+      "inputs/delivery_recovery.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 35,
+    "status": "OK",
+    "elapsed_s": 2.904,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "positive_recovery_resumed",
+        "verdict": "VERIFIED",
+        "steps": 17
+      }
+    ]
+  },
+  {
+    "run": "Witness_03",
+    "input": "public_full.spthy",
+    "sha256": "53205f24c159c018dbb6d58740252f3ea1b61a505009431cbb900605575aba22",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove=active_full",
+      "--heuristic=s",
+      "inputs/public_full.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 35,
+    "status": "OK",
+    "elapsed_s": 27.672,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "active_full",
+        "verdict": "VERIFIED",
+        "steps": 21
+      }
+    ]
+  },
+  {
+    "run": "Confirmation_01",
+    "input": "endpoint_policy.spthy",
+    "sha256": "097a84268db9c3182f718d156c4835929934979e2c3b263133714d8a1b85946e",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove",
+      "--heuristic=S",
+      "inputs/endpoint_policy.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 120,
+    "status": "OK",
+    "elapsed_s": 8.815,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "clear_is_genuine",
+        "verdict": "VERIFIED",
+        "steps": 15
+      },
+      {
+        "query": "commitment_is_genuine",
+        "verdict": "VERIFIED",
+        "steps": 15
+      },
+      {
+        "query": "pq_key_agreement",
+        "verdict": "VERIFIED",
+        "steps": 36
+      },
+      {
+        "query": "pq_key_secret",
+        "verdict": "VERIFIED",
+        "steps": 22
+      },
+      {
+        "query": "pq_psk_secret",
+        "verdict": "VERIFIED",
+        "steps": 24
+      },
+      {
+        "query": "pq_resumed_agreement",
+        "verdict": "VERIFIED",
+        "steps": 33
+      },
+      {
+        "query": "endpoint_binding",
+        "verdict": "VERIFIED",
+        "steps": 5
+      },
+      {
+        "query": "endpoint_agreement",
+        "verdict": "VERIFIED",
+        "steps": 8
+      },
+      {
+        "query": "endpoint_coverage",
+        "verdict": "VERIFIED",
+        "steps": 7
+      }
+    ]
+  },
+  {
+    "run": "Confirmation_02",
+    "input": "endpoint_policy.spthy",
+    "sha256": "097a84268db9c3182f718d156c4835929934979e2c3b263133714d8a1b85946e",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "-D=NO_CRQC",
+      "--prove",
+      "--heuristic=S",
+      "inputs/endpoint_policy.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 120,
+    "status": "OK",
+    "elapsed_s": 8.616,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "clear_is_genuine",
+        "verdict": "VERIFIED",
+        "steps": 15
+      },
+      {
+        "query": "commitment_is_genuine",
+        "verdict": "VERIFIED",
+        "steps": 15
+      },
+      {
+        "query": "pq_key_agreement",
+        "verdict": "VERIFIED",
+        "steps": 36
+      },
+      {
+        "query": "pq_key_secret",
+        "verdict": "VERIFIED",
+        "steps": 22
+      },
+      {
+        "query": "pq_psk_secret",
+        "verdict": "VERIFIED",
+        "steps": 24
+      },
+      {
+        "query": "pq_resumed_agreement",
+        "verdict": "VERIFIED",
+        "steps": 33
+      },
+      {
+        "query": "endpoint_binding",
+        "verdict": "VERIFIED",
+        "steps": 5
+      },
+      {
+        "query": "endpoint_agreement",
+        "verdict": "VERIFIED",
+        "steps": 8
+      },
+      {
+        "query": "endpoint_coverage",
+        "verdict": "VERIFIED",
+        "steps": 7
+      }
+    ]
+  },
+  {
+    "run": "Confirmation_03",
+    "input": "public_full.spthy",
+    "sha256": "53205f24c159c018dbb6d58740252f3ea1b61a505009431cbb900605575aba22",
+    "tool_sha256": "d6e6d38366501f51c2b417dab9fd1dbb1ac43f4b4dd701d9c152e3f7a2f1188f",
+    "arguments": [
+      "tamarin-prover",
+      "--prove=active_full",
+      "--heuristic=s",
+      "inputs/public_full.spthy",
+      "+RTS",
+      "-N2",
+      "-M6G",
+      "-RTS"
+    ],
+    "timeout_s": 45,
+    "status": "OK",
+    "elapsed_s": 36.15,
+    "returncode": 0,
+    "results": [
+      {
+        "query": "active_full",
+        "verdict": "VERIFIED",
+        "steps": 21
+      }
+    ]
+  }
+]

@@ -1,0 +1,622 @@
+theory DYPQCommitment
+begin
+
+/*
+  ============================================================================
+  PQ CREDENTIAL COMMITMENT IN TLS 1.3 — WITH A REAL DOLEV-YAO ADVERSARY
+  ============================================================================
+
+  This theory replaces the earlier state-machine sketches, which an adversarial review
+  correctly criticised for containing no network, no messages and no cryptography (see
+  STRESS_TEST_REPORT.md). Here:
+
+    * every protocol message travels via Out()/In(), so the ADVERSARY CONTROLS THE NETWORK
+      and Tamarin's built-in Dolev-Yao deduction applies;
+    * signatures are real (builtin: signing); the client verifies them;
+    * the message flow follows RFC 8446 §4.4 ordering:
+          ClientHello -> ServerHello -> Certificate -> CertificateVerify -> Finished
+      with Certificate and CertificateVerify handled in SEPARATE client rules, because that
+      ordering is exactly what makes the defect reachable;
+    * the attack is NOT written as a rule. Nothing lets a party clear a commitment for free.
+      The client clears its commitment only on processing a Certificate message it received
+      from the network — and whether the adversary can synthesise such a message is left to
+      Tamarin's deduction, not asserted by us.
+
+  CREDENTIAL CLASSES AND THE CRQC
+  Each server has two long-term keys: a classical one and a post-quantum one.
+  An UNDISCLOSED CRQC (the draft's §1 adversary) is modelled the standard way — as compromise
+  of the CLASSICAL key only:
+        rule CRQC_Break:  [ !LtkC($S, ~kc) ] --> [ Out(~kc) ]
+  The adversary thereby gains the ability to produce any classical signature for any identity,
+  exactly as a CRQC would, while the PQ key is never revealed. This is a capability, not an
+  attack: what the adversary can *do* with it is for the tool to work out.
+
+  VARIANTS
+    python3 measure.py theorem_v2.spthy "" CLEAR_UNAUTH ...   (baseline = all four correct)
+    Each -D flag makes exactly ONE design decision incorrectly.
+*/
+
+builtins: signing
+
+// ============================================================ setup and key distribution
+
+// ---- trust anchors -------------------------------------------------------
+// A credential is now a CERTIFICATE: an end-entity key bound to an identity by a signature
+// under a trust anchor. This is the change from theorem_v2.spthy, and it is what lets the
+// model express the attack §8.1 actually describes -- an adversary presenting a chain that
+// PARSES (so the extension is processed) but FAILS VALIDATION (so the handshake aborts).
+// v2 looked the genuine server's key up directly via !PkP, so no such message existed and
+// the falsification, while real, did not follow the narrated attack path.
+rule Anchor_Setup:
+  [ Fr(~kaC), Fr(~kaP) ]
+  --[ AnchorUp($A) ]->
+  [ !Anchor($A, 'classical', ~kaC), !Anchor($A, 'pq', ~kaP)
+  , !AnchorPk($A, 'classical', pk(~kaC)), !AnchorPk($A, 'pq', pk(~kaP))
+  , Out(pk(~kaC)), Out(pk(~kaP)) ]
+
+restriction anchor_once:
+  "All A #i #j. AnchorUp(A) @ i & AnchorUp(A) @ j ==> #i = #j"
+
+// The client trusts an anchor. The adversary may create anchors of its own (Anchor_Setup is
+// unrestricted in $A) but cannot make the client trust them.
+rule Client_Trusts:
+  [ !AnchorPk($A, cls, pka) ]
+  --[ Trusts($C, $A, cls) ]->
+  [ !Trusted($C, $A, cls, pka) ]
+
+// Issuance: the anchor binds an end-entity key to the identity. The certificate is public.
+rule Server_Keys:
+  [ Fr(~kc), Fr(~kp), !Anchor($A, 'classical', ~kaC), !Anchor($A, 'pq', ~kaP) ]
+  --[ ServerUp($S), Issued($S, $A) ]->
+  [ !LtkC($S, ~kc), !LtkP($S, ~kp)
+  , !PkC($S, pk(~kc)), !PkP($S, pk(~kp))
+  , !CertC($S, $A, pk(~kc), sign(<'tbs', $S, pk(~kc), 'classical'>, ~kaC))
+  , !CertP($S, $A, pk(~kp), sign(<'tbs', $S, pk(~kp), 'pq'>, ~kaP))
+  , Out(pk(~kc)), Out(pk(~kp)) ]
+
+restriction one_server_instance:
+  "All S #i #j. ServerUp(S) @ i & ServerUp(S) @ j ==> #i = #j"
+
+// The undisclosed CRQC: the classical long-term key becomes adversary knowledge.
+// The post-quantum key is NEVER revealed — that is the security assumption.
+//
+// CONTROL (-D=NO_CRQC): removing this rule removes the quantum adversary entirely. Any
+// falsification that SURVIVES NO_CRQC needs no quantum computer at all — the classical
+// credential is supplied by the honest server, which hosts both classes during migration.
+// That is a stronger and more alarming claim than the CRQC-dependent one, so it is tested
+// rather than asserted.
+#ifdef not NO_CRQC
+rule CRQC_Break_Classical:
+  [ !LtkC($S, ~kc) ]
+  --[ CRQCBreak($S) ]->
+  [ Out(~kc) ]
+
+// The CRQC breaks classical ANCHOR keys too, so it can mint classical certificates for any
+// identity under a trusted anchor. PQ anchor keys are never revealed.
+rule CRQC_Break_Anchor:
+  [ !Anchor($A, 'classical', ~kaC) ]
+  --[ CRQCBreakAnchor($A) ]->
+  [ Out(~kaC) ]
+#endif
+
+// ============================================================ client state
+
+// The client gets its main cache slot plus ONE single-use token per optional design decision.
+// Tokens are LINEAR and never regenerated, so each optional path fires at most once and the
+// theory stays acyclic AND small. This is the discipline that the five-slot
+// theorem_pq_commitment.spthy abandoned, and why that theory could not decide even a
+// reachability lemma in 11 min / 28 GB while this one decides everything in under a second.
+rule Client_Init:
+  [ ]
+  --[ ClientInit($C, $S) ]->
+  [ St_None($C, $S)
+  , St_AltPortSlot($C, $S)   // (D3) one connection on a different port
+  , St_PreSessionSlot($C, $S) // (D4) one pre-commitment session, to mint a resumption ticket
+  , St_ResumeSlot($C, $S)     // (D4) one resumption attempt while committed
+  ]
+
+
+// ============================================================ the honest server
+// Certificate and CertificateVerify are separate messages on the wire (RFC 8446 §4.4).
+
+// A Certificate message now carries the end-entity key and the anchor's signature over it,
+// so the client can (and must) validate a chain rather than look the key up.
+rule Server_Cert_PQ_Commit:
+  [ In(<'CH', n>), !LtkP($S, ~kp), !CertP($S, $A, pkee, csig) ]
+  --[ ServerSends($S, 'pq', 'nonzero') ]->
+  [ Out(<'CERT', $S, $A, 'pq', pkee, csig, 'nonzero'>)
+  , Out(<'CV', $S, n, sign(<'CV', $S, n, $A, 'pq', pkee, csig, 'nonzero'>, ~kp)>) ]
+
+rule Server_Cert_PQ_Withdraw:
+  [ In(<'CH', n>), !LtkP($S, ~kp), !CertP($S, $A, pkee, csig) ]
+  --[ ServerSends($S, 'pq', 'zero') ]->
+  [ Out(<'CERT', $S, $A, 'pq', pkee, csig, 'zero'>)
+  , Out(<'CV', $S, n, sign(<'CV', $S, n, $A, 'pq', pkee, csig, 'zero'>, ~kp)>) ]
+
+rule Server_Cert_Classical:
+  [ In(<'CH', n>), !LtkC($S, ~kc), !CertC($S, $A, pkee, csig) ]
+  --[ ServerSends($S, 'classical', 'none') ]->
+  [ Out(<'CERT', $S, $A, 'classical', pkee, csig, 'none'>)
+  , Out(<'CV', $S, n, sign(<'CV', $S, n, $A, 'classical', pkee, csig, 'none'>, ~kc)>) ]
+
+// TRACTABILITY BY CONSTRUCTION (no restrictions needed)
+// The client proceeds through three explicit phases rather than looping. This bounds the model
+// without any artificial restriction, and covers exactly the scenario under test:
+//   phase 1  uncommitted handshake  -> may record a commitment
+//   phase 2  committed handshake    -> the connection an attacker would target
+//   phase 3  post-withdrawal        -> reachable only if the commitment was cleared
+// No phase can be re-entered, so nothing loops. Crucially, phase 3 is NOT reachable by fiat:
+// the client only enters it if some rule actually cleared its commitment.
+
+restriction client_init_once:
+  "All C S #i #j. ClientInit(C,S) @ i & ClientInit(C,S) @ j ==> #i = #j"
+
+// ---------- phase 1: uncommitted handshake ----------
+rule P1_Hello:
+  [ St_None($C, $S), Fr(~n) ]
+  --[ SentCH($C, $S, ~n) ]->
+  [ Out(<'CH', ~n>), St_P1_WaitCert($C, $S, ~n) ]
+
+// Parse. The extension is available HERE -- before any validation. Any party on the network
+// can supply this message; whether the chain is trustworthy is not yet known.
+rule P1_RecvCert:
+  [ St_P1_WaitCert($C, $S, ~n), In(<'CERT', $S, A, cls, pkee, csig, commit>) ]
+  --[ RecvCert($C, $S, cls, commit) ]->
+  [ St_P1_Validate($C, $S, ~n, A, cls, pkee, csig, commit) ]
+
+// Chain validation: the anchor signature must verify under an anchor the CLIENT trusts.
+// A self-signed chain from an adversary anchor fails here -- after parsing.
+rule P1_ValidateChain:
+  [ St_P1_Validate($C, $S, ~n, A, cls, pkee, csig, commit), !Trusted($C, A, cls, pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true), ChainOK($C, $S, A, cls) ]->
+  [ St_P1_WaitCV($C, $S, ~n, cls, A, pkee, csig, commit) ]
+
+rule P1_CV_PQ:
+  [ St_P1_WaitCV($C, $S, ~n, 'pq', A, pkee, csig, commit), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, commit>, pkee), true), Completed($C, $S), Accepted($C, $S, 'pq') ]->
+  [ St_P1_Done($C, $S, commit) ]
+
+// ---------- (D1) WRITE: when may a commitment be recorded? ----------
+/* (D1) RE-ENCODED: both write rules present in every configuration; the decision is which
+   !WritePolicy fact the client's policy emits. */
+#ifdef WRITE_UNAUTH
+rule Client_WritePolicy:
+  [ ] --[ WritePolicySet('on-receipt') ]-> [ !WritePolicy('on-receipt') ]
+#else
+rule Client_WritePolicy:
+  [ ] --[ WritePolicySet('after-completion') ]-> [ !WritePolicy('after-completion') ]
+#endif
+
+restriction write_policy_once:
+  "All p1 p2 #i #j. WritePolicySet(p1) @ i & WritePolicySet(p2) @ j ==> #i = #j"
+
+/*
+  The mirror image of the D2 defect: record on RECEIPT of the Certificate message, before
+  CertificateVerify has authenticated anything. Consuming St_P1_WaitCV means P1_CV_PQ cannot
+  also fire, so there is deliberately NO Completed() on this path.
+*/
+rule P1_Write_Commitment_OnReceipt:
+  [ St_P1_WaitCV($C, $S, ~n, 'pq', A, pkee, csig, 'nonzero'), !WritePolicy('on-receipt') ]
+  --[ Caches($C, $S), WroteOnReceipt($C, $S) ]->
+  [ St_Committed($C, $S) ]
+
+// §3.6-1: a commitment is recorded only after a COMPLETED handshake.
+rule P1_Write_Commitment:
+  [ St_P1_Done($C, $S, 'nonzero'), !WritePolicy('after-completion') ]
+  --[ Caches($C, $S) ]->
+  [ St_Committed($C, $S) ]
+
+// ---------- phase 2: the committed connection (what an attacker targets) ----------
+rule P2_Hello:
+  [ St_Committed($C, $S), Fr(~n) ]
+  --[ SentCH($C, $S, ~n) ]->
+  [ Out(<'CH', ~n>), St_P2_WaitCert($C, $S, ~n) ]
+
+/* (D2) RE-ENCODED: both clearing disciplines present in every configuration; the decision is
+   which !ClearPolicy fact the client's policy emits. 'after-validation' clears only after chain
+   validation and a verified CertificateVerify; 'on-receipt' clears at parse time, which is the
+   defect, with the authenticated withdrawal path retained so LegitWithdrawal stays reachable. */
+#ifdef CLEAR_UNAUTH
+rule Client_ClearPolicy:
+  [ ] --[ ClearPolicySet('on-receipt') ]-> [ !ClearPolicy('on-receipt') ]
+#else
+rule Client_ClearPolicy:
+  [ ] --[ ClearPolicySet('after-validation') ]-> [ !ClearPolicy('after-validation') ]
+#endif
+
+restriction clear_policy_once:
+  "All p1 p2 #i #j. ClearPolicySet(p1) @ i & ClearPolicySet(p2) @ j ==> #i = #j"
+// CORRECT (D2): parse, VALIDATE THE CHAIN, verify CV, and only then apply the withdrawal.
+rule P2_RecvCert:
+  [ St_P2_WaitCert($C, $S, ~n), In(<'CERT', $S, A, cls, pkee, csig, commit>), !ClearPolicy('after-validation') ]
+  --[ RecvCert($C, $S, cls, commit) ]->
+  [ St_P2_Validate($C, $S, ~n, A, cls, pkee, csig, commit) ]
+
+rule P2_ValidateChain:
+  [ St_P2_Validate($C, $S, ~n, A, cls, pkee, csig, commit), !Trusted($C, A, cls, pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true), ChainOK($C, $S, A, cls) ]->
+  [ St_P2_WaitCV($C, $S, ~n, cls, A, pkee, csig, commit) ]
+
+rule P2_CV_PQ_Withdraw:
+  [ St_P2_WaitCV($C, $S, ~n, 'pq', A, pkee, csig, 'zero'), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, 'zero'>, pkee), true)
+    , Completed($C, $S), Accepted($C, $S, 'pq'), Withdraws($C,$S), LegitWithdrawal($C, $S) ]->
+  [ St_Cleared($C, $S) ]
+
+rule P2_CV_PQ_Keep:
+  [ St_P2_WaitCV($C, $S, ~n, 'pq', A, pkee, csig, 'nonzero'), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, 'nonzero'>, pkee), true), Completed($C, $S), Accepted($C, $S, 'pq') ]->
+  [ ]
+/*
+  AS WRITTEN (§3.6-2). The trigger is RECEIPT of the extension, so the clear fires in the parse
+  rule -- before the chain is validated and before CertificateVerify.
+
+  With the PKI in place this now models the attack §8.1 actually describes: the adversary mints
+  its own anchor and a self-signed all-PQ chain for $S, which PARSES (so the extension is
+  processed and the cache is cleared) and then FAILS validation, aborting the handshake. The
+  commitment is gone regardless. The client still refuses to complete -- P2_Validate_Fails
+  produces no session -- which is precisely why the damage is invisible at the time.
+*/
+rule P2_RecvCert_Withdraw:
+  [ St_P2_WaitCert($C, $S, ~n), In(<'CERT', $S, A, cls, pkee, csig, 'zero'>), !ClearPolicy('on-receipt') ]
+  --[ RecvCert($C, $S, cls, 'zero'), ClearedOnReceipt($C, $S) ]->
+  [ St_Cleared($C, $S) ]
+
+rule P2_RecvCert_Keep:
+  [ St_P2_WaitCert($C, $S, ~n), In(<'CERT', $S, A, cls, pkee, csig, 'nonzero'>), !ClearPolicy('on-receipt') ]
+  --[ RecvCert($C, $S, cls, 'nonzero') ]->
+  [ ]
+
+/*
+  REPAIR (2026-08-01, after external review).
+  --------------------------------------------------------------------------------
+  The defective branch previously contained ONLY the unauthenticated clear. That made
+  LegitWithdrawal UNREACHABLE under -D=CLEAR_UNAUTH (verified: exists-trace falsified,
+  2 steps), so commitment_binds degenerated to "no classical acceptance ever follows a
+  commitment" with no possible exception. The falsification was then partly an artifact
+  of a missing mechanism rather than evidence of an attack.
+
+  A specification with the D2 defect still permits the GENUINE server to withdraw over an
+  authenticated handshake -- the defect is that it *also* permits an unauthenticated party
+  to do so. Both paths must therefore exist in this branch for the lemma to discriminate.
+
+  With this repair the falsification means what the paper claims: the adversary reached
+  St_Cleared WITHOUT the genuine server having authorised it, even though authorised
+  withdrawal was available.
+*/
+rule P2_RecvCert_Auth:
+  [ St_P2_WaitCert($C, $S, ~n), In(<'CERT', $S, A, cls, pkee, csig, commit>), !ClearPolicy('on-receipt') ]
+  --[ RecvCert($C, $S, cls, commit) ]->
+  [ St_P2_ValidateAuth($C, $S, ~n, A, cls, pkee, csig, commit) ]
+
+rule P2_ValidateChain_Auth:
+  [ St_P2_ValidateAuth($C, $S, ~n, A, cls, pkee, csig, commit), !Trusted($C, A, cls, pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true), ChainOK($C, $S, A, cls) ]->
+  [ St_P2_WaitCVAuth($C, $S, ~n, cls, A, pkee, csig, commit) ]
+
+rule P2_CV_PQ_Withdraw_Auth:
+  [ St_P2_WaitCVAuth($C, $S, ~n, 'pq', A, pkee, csig, 'zero'), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, 'zero'>, pkee), true)
+    , Completed($C, $S), Accepted($C, $S, 'pq'), Withdraws($C,$S), LegitWithdrawal($C, $S) ]->
+  [ St_Cleared($C, $S) ]
+
+
+// ---------- (D4) COVER: a pre-commitment session that mints a resumption ticket ----------
+/*
+  Before any commitment exists, the client completes an ordinary handshake. During PQ migration
+  that handshake may well be CLASSICAL -- that is the whole premise of the mechanism family. The
+  ticket it issues carries the credential class of its origin handshake: provenance is what
+  resumption inherits.
+
+  Single-use token, so exactly one such session exists. This rule DOES emit Accepted(), and the
+  restriction below enforces that it precedes any Caches() --
+  so it cannot by itself violate commitment_binds -- the lemma is scoped to Caches @i < Accepted @k.
+*/
+rule P0_Hello:
+  [ St_PreSessionSlot($C, $S), Fr(~n) ]
+  --[ SentCH($C, $S, ~n) ]->
+  [ Out(<'CH', ~n>), St_P0_WaitCert($C, $S, ~n) ]
+
+rule P0_RecvCert:
+  [ St_P0_WaitCert($C, $S, ~n), In(<'CERT', $S, A, cls, pkee, csig, commit>) ]
+  --[ RecvCert($C, $S, cls, commit) ]->
+  [ St_P0_Validate($C, $S, ~n, A, cls, pkee, csig, commit) ]
+
+rule P0_ValidateChain:
+  [ St_P0_Validate($C, $S, ~n, A, cls, pkee, csig, commit), !Trusted($C, A, cls, pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true), ChainOK($C, $S, A, cls) ]->
+  [ St_P0_WaitCV($C, $S, ~n, cls, A, pkee, csig, commit) ]
+
+rule P0_CV_Classical:
+  [ St_P0_WaitCV($C, $S, ~n, 'classical', A, pkee, csig, cm), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', $S, ~n, A, 'classical', pkee, csig, cm>, pkee), true)
+    , Completed($C, $S), InitialSession($C, $S, 'classical'), IssuePsk($C, $S, 'classical')
+    , Accepted($C, $S, 'classical') ]->
+  [ !Psk($C, $S, 'classical') ]
+
+rule P0_CV_PQ:
+  [ St_P0_WaitCV($C, $S, ~n, 'pq', A, pkee, csig, cm), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, cm>, pkee), true)
+    , Completed($C, $S), InitialSession($C, $S, 'pq'), IssuePsk($C, $S, 'pq') ]->
+  [ !Psk($C, $S, 'pq') ]
+
+// ---------- (D4) COVER: does a resumed handshake consult the commitment? ----------
+/*
+  RFC 8446 §2.2: "As the server is authenticating via a PSK, it does not send a Certificate or a
+  CertificateVerify message." §3.2's obligation is stated per CertificateEntry, so over an empty
+  set it is VACUOUSLY SATISFIED -- the check cannot fire and the commitment is never consulted.
+
+  Bounded by the single-use St_ResumeSlot token: St_Committed is consumed and restored, but the
+  rule can fire at most once, so this is not an unbounded self-loop.
+*/
+/* ============================================================================
+   (D4) RE-ENCODED AS A POLICY PARAMETER (2026-08-25).
+
+   ONE resume rule, present in every configuration. The design decision is which
+   !ResumeOK capability facts the client's policy emits: a guarded client accepts
+   only tickets whose origin handshake was post-quantum; an unguarded one accepts
+   any class. The rule itself is identical in both configurations -- the
+   pattern-variable-versus-constant criticism cannot arise, because there is no
+   second rule.
+   ========================================================================== */
+#ifdef RESUME_UNGUARDED
+rule Client_ResumePolicy:
+  [ ] --[ ResumePolicy('any') ]-> [ !ResumeOK('pq'), !ResumeOK('classical') ]
+#else
+rule Client_ResumePolicy:
+  [ ] --[ ResumePolicy('pq-only') ]-> [ !ResumeOK('pq') ]
+#endif
+
+restriction key_policy_once:
+  "All p1 p2 #i #j. KeyPolicy(p1) @ i & KeyPolicy(p2) @ j ==> #i = #j"
+
+restriction resume_policy_once:
+  "All p1 p2 #i #j. ResumePolicy(p1) @ i & ResumePolicy(p2) @ j ==> #i = #j"
+
+rule P2_Resume:
+  [ St_Committed($C, $S), St_ResumeSlot($C, $S), !Psk($C, $S, cls), !ResumeOK(cls) ]
+  --[ Resumed($C, $S, cls), Accepted($C, $S, cls) ]->
+  [ St_Committed($C, $S) ]
+
+// ---------- (D3) SCOPE: a connection on a different port, commitment still in force -------
+/*
+  §3.4 keys each cache entry by the authenticated identity, THE PORT, and TLS-vs-DTLS, and says
+  entries differing in any of these "MUST NOT be merged". So a connection to the same identity on
+  another port is REQUIRED to miss the cache, and therefore runs with no commitment in force even
+  though the RFC 9525 reference identity is unchanged.
+
+  Modelled as a single-use token, so this path fires at most once and adds no branching to the
+  committed path. Under host scoping (the HSTS model the draft names in §1, where RFC 6797 §8.3
+  makes the policy apply "over any TCP port") no such rule exists and the token is inert.
+
+  NOTE the commitment is NOT consumed here: the client stays committed on the original port
+  throughout. That is the point -- this is a scope miss, not a withdrawal.
+*/
+/* ============================================================================
+   (D3) RE-ENCODED AS A POLICY PARAMETER (prototype, 2026-08-24).
+
+   The alternate-port connection now exists in EVERY configuration. The design
+   decision is the cache-key granularity the client consults at its enforcement
+   point, carried as DATA (!CacheKey) rather than as compiled-out rule structure.
+   The -D=PORT_SCOPED flag selects only which policy fact Setup emits; every
+   protocol rule below is present in every configuration, so the mutation
+   harness can reach all of them and a falsifying trace SHOWS the cache miss.
+   ========================================================================== */
+#ifdef PORT_SCOPED
+rule Client_KeyPolicy:
+  [ ] --[ KeyPolicy('port') ]-> [ !CacheKey('port') ]
+#else
+rule Client_KeyPolicy:
+  [ ] --[ KeyPolicy('identity') ]-> [ !CacheKey('identity') ]
+#endif
+
+rule PX_Hello:
+  [ St_AltPortSlot($C, $S), Fr(~n) ]
+  --[ SentCH($C, $S, ~n), AltPort($C, $S) ]->
+  [ Out(<'CH', ~n>), St_PX_WaitCert($C, $S, ~n) ]
+
+rule PX_RecvCert:
+  [ St_PX_WaitCert($C, $S, ~n), In(<'CERT', $S, A, cls, pkee, csig, commit>) ]
+  --[ RecvCert($C, $S, cls, commit) ]->
+  [ St_PX_Validate($C, $S, ~n, A, cls, pkee, csig, commit) ]
+
+rule PX_ValidateChain:
+  [ St_PX_Validate($C, $S, ~n, A, cls, pkee, csig, commit), !Trusted($C, A, cls, pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true), ChainOK($C, $S, A, cls) ]->
+  [ St_PX_WaitCV($C, $S, ~n, cls, A, pkee, csig, commit) ]
+
+/* the enforcement point: the client consults its commitment under its key policy */
+rule PX_Lookup_Miss:
+  [ St_PX_WaitCV($C, $S, ~n, cls, A, pkee, csig, cm), !CacheKey('port') ]
+  --[ CacheMiss($C, $S) ]->
+  [ St_PX_Unenforced($C, $S, ~n, cls, A, pkee, csig, cm) ]
+
+rule PX_Lookup_Hit:
+  [ St_PX_WaitCV($C, $S, ~n, cls, A, pkee, csig, cm), !CacheKey('identity'), St_Committed($C, $S) ]
+  --[ CacheHit($C, $S) ]->
+  [ St_PX_Enforced($C, $S, ~n, cls, A, pkee, csig, cm), St_Committed($C, $S) ]
+
+rule PX_CV_Classical_Unenforced:
+  [ St_PX_Unenforced($C, $S, ~n, 'classical', A, pkee, csig, cm), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', $S, ~n, A, 'classical', pkee, csig, cm>, pkee), true)
+    , Completed($C, $S), Accepted($C, $S, 'classical'), UnprotectedAt($C, $S) ]->
+  [ ]
+
+rule PX_CV_PQ_Enforced:
+  [ St_PX_Enforced($C, $S, ~n, 'pq', A, pkee, csig, cm), In(<'CV', $S, ~n, sig>) ]
+  --[ Completed($C, $S), Accepted($C, $S, 'pq') ]->
+  [ ]
+
+// ---------- phase 3: reachable ONLY if the commitment was cleared ----------
+rule P3_Hello:
+  [ St_Cleared($C, $S), Fr(~n) ]
+  --[ SentCH($C, $S, ~n) ]->
+  [ Out(<'CH', ~n>), St_P3_WaitCert($C, $S, ~n) ]
+
+rule P3_RecvCert:
+  [ St_P3_WaitCert($C, $S, ~n), In(<'CERT', $S, A, cls, pkee, csig, commit>) ]
+  --[ RecvCert($C, $S, cls, commit) ]->
+  [ St_P3_Validate($C, $S, ~n, A, cls, pkee, csig, commit) ]
+
+rule P3_ValidateChain:
+  [ St_P3_Validate($C, $S, ~n, A, cls, pkee, csig, commit), !Trusted($C, A, cls, pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true), ChainOK($C, $S, A, cls) ]->
+  [ St_P3_WaitCV($C, $S, ~n, cls, A, pkee, csig, commit) ]
+
+rule P3_CV_Classical:
+  [ St_P3_WaitCV($C, $S, ~n, 'classical', A, pkee, csig, cm), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', $S, ~n, A, 'classical', pkee, csig, cm>, pkee), true), Completed($C, $S), Accepted($C, $S, 'classical') ]->
+  [ ]
+
+rule P3_CV_PQ:
+  [ St_P3_WaitCV($C, $S, ~n, 'pq', A, pkee, csig, cm), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, cm>, pkee), true), Completed($C, $S), Accepted($C, $S, 'pq') ]->
+  [ ]
+
+/*
+  PRE-COMMITMENT ORDERING (added 2026-08-01 after external review).
+  --------------------------------------------------------------------------------
+  The P0 session is named "pre-commitment" and the prose treats it as such, but NOTHING in the
+  theory ordered it before Caches. It was invisible to commitment_binds only because the rule
+  omitted an Accepted() label -- an accident, not a guarantee. With the label added and this
+  restriction absent, the all-correct baseline FALSIFIES in 13 steps: the client completes a
+  fully chain-validated, CertificateVerify-verified classical handshake with S *after* recording
+  the commitment.
+
+  That is a real violation of the property's intent, and the model must either forbid it or
+  report it. We forbid it, because the P0 slot exists to supply a resumption ticket minted before
+  the commitment; a post-commitment full classical handshake is what D3 and D4 are for, and those
+  paths are modelled separately and explicitly.
+*/
+restriction initial_session_precedes_commitment:
+  "All C S cls #i #j. InitialSession(C,S,cls) @ i & Caches(C,S) @ j ==> #i < #j"
+
+restriction equality:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+// ============================================================ properties
+
+lemma reachable_commitment:
+  exists-trace
+  "Ex C S #i. Caches(C,S) @ i"
+
+lemma reachable_pq_session:
+  exists-trace
+  "Ex C S #i #j. Caches(C,S) @ i & Accepted(C,S,'pq') @ j & i < j"
+
+// Non-vacuity of the control. commitment_binds_agreement is an all-traces lemma whose
+// antecedent is "Caches then a classical Accepted". Under -D=NO_CRQC that antecedent must be
+// shown reachable, or the lemma verifies because nothing happens rather than because the
+// mechanism holds. crqc_enables_classical cannot serve: it is compiled out under the control.
+lemma control_antecedent_reachable:
+  exists-trace
+  "Ex C S #i #k. Caches(C,S) @ i & Accepted(C,S,'classical') @ k & i < k"
+
+// Sanity: the CRQC really does let the adversary complete a classical handshake.
+// Vacuous under the NO_CRQC control (no CRQCBreak event exists), so it is compiled out there
+// rather than left to falsify and pollute the verdict.
+#ifdef not NO_CRQC
+lemma crqc_enables_classical:
+  exists-trace
+  "Ex C S #i #j. CRQCBreak(S) @ i & Accepted(C,S,'classical') @ j & i < j"
+#endif
+
+/*
+  ---------------------------------------------------------------------------
+  HEADLINE PROPERTY — commitment binding
+  ---------------------------------------------------------------------------
+  Once a client has recorded a commitment for S, it never afterwards completes a
+  CLASSICALLY-authenticated handshake with S, unless the genuine server legitimately
+  withdrew the commitment in between.
+
+  Crucially, the adversary is NOT given a rule that clears the commitment. It must construct
+  a Certificate message that the client will act on, using only network control and whatever
+  the CRQC break gives it. If it can, Tamarin finds it.
+
+  AS WRITTEN    -> expect FALSIFIED
+  WITH -D=FIXED -> expect VERIFIED
+*/
+/*
+  CONTROL (added after external review). The lemma's escape clause must be REACHABLE in every
+  configuration, or a falsification is partly an artifact of a missing mechanism rather than
+  evidence about the adversary. Expect verified in ALL configurations, including CLEAR_UNAUTH.
+*/
+lemma control_legit_withdrawal_reachable:
+  exists-trace
+  "Ex C S #j. LegitWithdrawal(C,S) @ j"
+
+/*
+  ---------------------------------------------------------------------------
+  AGREEMENT FORMULATION (v6, after the third external review)
+  ---------------------------------------------------------------------------
+  commitment_binds as previously stated was satisfied BY CONSTRUCTION in the D2-correct branch:
+  the only rule producing St_Cleared there also emitted LegitWithdrawal in the same action set,
+  so the implication held regardless of adversary power. Two experiments demonstrated this:
+  deleting the CertificateVerify check from that rule left the baseline VERIFIED (60 steps under
+  --heuristic=I, against a 52-step unmutated baseline), and moving LegitWithdrawal onto the
+  DEFECTIVE rule flipped CLEAR_UNAUTH to VERIFIED (76 steps under -heuristic=I, 94 under the
+  default) where the unmutated theory is falsified at 13.
+  [Both re-run 2026-08-22 against this revision. The previous figures here -- 69 and 1357 -- came
+   from a superseded revision and had no surviving log. Mutations and logs are now in
+   cv_mutation/ and lw_mutation/.]
+  The verdict tracked label placement, not unforgeability.
+
+  This formulation instead demands agreement with the GENUINE SERVER: if the client cleared and
+  subsequently accepted a classical credential, the honest server must actually have SENT a
+  zero-validity withdrawal. ServerSends is emitted only by the honest server rules and can never
+  be produced by the adversary, so satisfying this requires the adversary to be unable to
+  manufacture a message the client acts on -- which is a real unforgeability question.
+*/
+lemma commitment_binds_agreement:
+  all-traces
+  "All C S #i #k.
+     ( Caches(C,S) @ i & Accepted(C,S,'classical') @ k & i < k )
+     ==> (Ex #j. ServerSends(S, 'pq', 'zero') @ j & i < j & j < k)"
+
+lemma commitment_binds:
+  all-traces
+  "All C S #i #k.
+     ( Caches(C,S) @ i & Accepted(C,S,'classical') @ k & i < k )
+     ==> (Ex #j. LegitWithdrawal(C,S) @ j & i < j & j < k)"
+
+/*
+  ---------------------------------------------------------------------------
+  SECOND PROPERTY — commitment genuineness (the one D1 governs)
+  ---------------------------------------------------------------------------
+  commitment_binds is a SAFETY property about downgrade, and D1 is provably independent of it
+  (rows 1 and 2 of the sweep both verify). That is not because D1 does not matter -- it is
+  because writing a commitment without authentication is an AVAILABILITY failure, and the
+  downgrade property cannot see availability failures.
+
+  This property makes the other half visible: a recorded commitment must correspond to a
+  handshake that actually completed. Under WRITE_UNAUTH an on-path attacker installs a
+  commitment the genuine server never made, after which the client refuses that server's
+  classical credentials -- a remote, persistent denial of service against an honest server.
+
+  Expect: VERIFIED whenever D1 is correct; FALSIFIED under WRITE_UNAUTH, independently of
+  D2/D3/D4. Together with commitment_binds this gives a complete account: every one of the
+  four decisions is load-bearing, but for two different properties.
+*/
+/*
+  ---------------------------------------------------------------------------
+  CONTROL — does the falsification follow the attack §8.1 actually describes?
+  ---------------------------------------------------------------------------
+  A falsification is only as good as its trace. This lemma demands the specific shape claimed
+  in the prose: a commitment is recorded, then CLEARED ON RECEIPT of a Certificate message,
+  with NO successful chain validation in between. That is the self-signed-chain attack --
+  the message parses (so the extension is processed) but never validates.
+
+  theorem_v2.spthy could not express this: it had no chain to fail. Expect this to hold under
+  -D=CLEAR_UNAUTH and to be unsatisfiable without it.
+*/
+lemma control_cleared_without_valid_chain:
+  exists-trace
+  "Ex C S #i #k.
+     Caches(C,S) @ i & ClearedOnReceipt(C,S) @ k & i < k
+     & not (Ex A cls #j. ChainOK(C,S,A,cls) @ j & i < j & j < k)"
+
+lemma commitment_is_genuine:
+  all-traces
+  "All C S #i. Caches(C,S) @ i ==> (Ex #j. Completed(C,S) @ j & j < i)"
+
+end

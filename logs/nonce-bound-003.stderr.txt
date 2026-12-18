@@ -1,0 +1,1198 @@
+maude tool: 'maude'
+ checking version: 3.5.1. OK.
+ checking installation: OK.
+[Theory DYPQCommitment] Theory loaded
+[Theory DYPQCommitment] Theory translated
+[Theory DYPQCommitment] Derivation checks started
+[Theory DYPQCommitment] Derivation checks ended
+[Theory DYPQCommitment] Theory closed
+[Saturating Sources] Step 1 (Max 5)
+[Saturating Sources] Done
+Simplifier iteration 11:
+
+The reduction-rules for
+were applied to the following constraint system.
+
+  nodes:
+    #c: instance (modulo AC) P2_CV_PQ_Withdraw_Auth:
+           [
+           St_P2_WaitCVAuth( $C, $S, ~n, 'pq', $A, pk(x),
+                             sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'
+           ),
+           In( <'CV', $S, ~n, 
+                sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                      sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+                     x)
+               >
+           )
+           ]
+          --[
+          Eq( true, true ), Completed( $C, $S ), Accepted( $C, $S, 'pq' ),
+          Withdraws( $C, $S ), LegitWithdrawal( $C, $S ),
+          ClearedOn( $C, $S, ~n )
+          ]->
+           [ St_Cleared( $C, $S ) ]
+    #k: instance (modulo AC) P3_CV_Classical:
+           [
+           St_P3_WaitCV( $C, $S, ~n.1, 'classical', $A.69, pk(x.1),
+                         sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm
+           ),
+           In( <'CV', $S, ~n.1, 
+                sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                      sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+                     x.1)
+               >
+           )
+           ]
+          --[
+          Eq( true, true ), Completed( $C, $S ),
+          Accepted( $C, $S, 'classical' )
+          ]->
+           [ ]
+    #vf: instance (modulo AC) isend:
+            [
+            !KU( <'CV', $S, ~n, 
+                  sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                        sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+                       x)
+                 >
+            )
+            ]
+           --[
+           K( <'CV', $S, ~n, 
+               sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                     sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+                    x)
+              >
+           )
+           ]->
+            [
+            In( <'CV', $S, ~n, 
+                 sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                       sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+                      x)
+                >
+            )
+            ]
+    #vk: instance (modulo AC) coerce:
+            [ !KD( ~n ) ] --[ !KU( ~n ) ]-> [ !KU( ~n ) ]
+    #vl: instance (modulo AC) irecv:
+            [ Out( <'CH', ~n> ) ] --> [ !KD( <'CH', ~n> ) ]
+    #vr: instance (modulo AC) P2_Hello:
+            [ St_Committed( $C, $S ), Fr( ~n ) ]
+           --[ SentCH( $C, $S, ~n ) ]->
+            [ Out( <'CH', ~n> ), St_P2_WaitCert( $C, $S, ~n ) ]
+    #vf.1: instance (modulo AC) Fresh:
+              [ ] --> [ Fr( ~n ) ]
+    #vk.1: instance (modulo AC) coerce:
+              [ !KD( ~n.1 ) ] --[ !KU( ~n.1 ) ]-> [ !KU( ~n.1 ) ]
+    #vl.1: instance (modulo AC) irecv:
+              [ Out( <'CH', ~n.1> ) ] --> [ !KD( <'CH', ~n.1> ) ]
+    #vr.1: instance (modulo AC) d_0_snd:
+              [ !KD( <'CH', ~n> ) ] --> [ !KD( ~n ) ]
+    #vf.2: instance (modulo AC) isend:
+              [
+              !KU( <'CV', $S, ~n.2, 
+                    sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                          sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+                         x.2)
+                   >
+              )
+              ]
+             --[
+             K( <'CV', $S, ~n.2, 
+                 sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                       sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+                      x.2)
+                >
+             )
+             ]->
+              [
+              In( <'CV', $S, ~n.2, 
+                   sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                         sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+                        x.2)
+                  >
+              )
+              ]
+    #vr.2: instance (modulo AC) P1_Write_Commitment:
+              [ St_P1_Done( $C, $S, 'nonzero' ) ]
+             --[ Caches( $C, $S ) ]->
+              [ St_Committed( $C, $S ) ]
+    #vf.3: instance (modulo AC) isend:
+              [
+              !KU( <'CERT', $S, $A.2, 'pq', pk(x.2), 
+                    sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+              )
+              ]
+             --[
+             K( <'CERT', $S, $A.2, 'pq', pk(x.2), 
+                 sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+             )
+             ]->
+              [
+              In( <'CERT', $S, $A.2, 'pq', pk(x.2), 
+                   sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+              )
+              ]
+    #vr.3: instance (modulo AC) P1_CV_PQ:
+              [
+              St_P1_WaitCV( $C, $S, ~n.2, 'pq', $A.2, pk(x.2),
+                            sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'
+              ),
+              In( <'CV', $S, ~n.2, 
+                   sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                         sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+                        x.2)
+                  >
+              )
+              ]
+             --[ Eq( true, true ), Completed( $C, $S ), Accepted( $C, $S, 'pq' )
+             ]->
+              [ St_P1_Done( $C, $S, 'nonzero' ) ]
+    #vf.4: instance (modulo AC) Fresh:
+              [ ] --> [ Fr( ~n.2 ) ]
+    #vr.4: instance (modulo AC) P1_ValidateChain:
+              [
+              St_P1_Validate( $C, $S, ~n.2, $A.2, 'pq', pk(x.2),
+                              sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'
+              ),
+              !Trusted( $C, $A.2, 'pq', pk(~kaP.1) )
+              ]
+             --[ Eq( true, true ), ChainOK( $C, $S, $A.2, 'pq' ) ]->
+              [
+              St_P1_WaitCV( $C, $S, ~n.2, 'pq', $A.2, pk(x.2),
+                            sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'
+              )
+              ]
+    #vf.5: instance (modulo AC) Fresh:
+              [ ] --> [ Fr( ~kaC ) ]
+    #vr.5: instance (modulo AC) P1_RecvCert:
+              [
+              St_P1_WaitCert( $C, $S, ~n.2 ),
+              In( <'CERT', $S, $A.2, 'pq', pk(x.2), 
+                   sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+              )
+              ]
+             --[ RecvCert( $C, $S, 'pq', 'nonzero' ) ]->
+              [
+              St_P1_Validate( $C, $S, ~n.2, $A.2, 'pq', pk(x.2),
+                              sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'
+              )
+              ]
+    #vf.6: instance (modulo AC) Fresh:
+              [ ] --> [ Fr( ~kaP.1 ) ]
+    #vr.6: instance (modulo AC) Client_Trusts:
+              [ !AnchorPk( $A.2, 'pq', pk(~kaP.1) ) ]
+             --[ Trusts( $C, $A.2, 'pq' ) ]->
+              [ !Trusted( $C, $A.2, 'pq', pk(~kaP.1) ) ]
+    #vf.7: instance (modulo AC) isend:
+              [
+              !KU( <'CV', $S, ~n.1, 
+                    sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+                         x.1)
+                   >
+              )
+              ]
+             --[
+             K( <'CV', $S, ~n.1, 
+                 sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                       sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+                      x.1)
+                >
+             )
+             ]->
+              [
+              In( <'CV', $S, ~n.1, 
+                   sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                         sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+                        x.1)
+                  >
+              )
+              ]
+    #vr.7: instance (modulo AC) P1_Hello:
+              [ St_None( $C, $S ), Fr( ~n.2 ) ]
+             --[ SentCH( $C, $S, ~n.2 ) ]->
+              [ Out( <'CH', ~n.2> ), St_P1_WaitCert( $C, $S, ~n.2 ) ]
+    #vf.8: instance (modulo AC) Fresh:
+              [ ] --> [ Fr( ~n.1 ) ]
+    #vr.8: instance (modulo AC) Anchor_Setup:
+              [ Fr( ~kaC ), Fr( ~kaP.1 ) ]
+             --[ AnchorUp( $A.2 ) ]->
+              [
+              !Anchor( $A.2, 'classical', ~kaC ), !Anchor( $A.2, 'pq', ~kaP.1 ),
+              !AnchorPk( $A.2, 'classical', pk(~kaC) ),
+              !AnchorPk( $A.2, 'pq', pk(~kaP.1) ), Out( pk(~kaC) ),
+              Out( pk(~kaP.1) )
+              ]
+    #vf.9: instance (modulo AC) isend:
+              [
+              !KU( <'CV', $S, ~n, 
+                    sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                          sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+                         x)
+                   >
+              )
+              ]
+             --[
+             K( <'CV', $S, ~n, 
+                 sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                       sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+                      x)
+                >
+             )
+             ]->
+              [
+              In( <'CV', $S, ~n, 
+                   sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                         sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+                        x)
+                  >
+              )
+              ]
+    #vr.9: instance (modulo AC) Client_Init:
+              [ ]
+             --[ ClientInit( $C, $S ) ]->
+              [
+              St_None( $C, $S ), St_AltPortSlot( $C, $S ),
+              St_PreSessionSlot( $C, $S ), St_ResumeSlot( $C, $S )
+              ]
+    #vf.10: instance (modulo AC) isend:
+               [
+               !KU( <'CERT', $S, $A, 'pq', pk(x), 
+                     sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+               )
+               ]
+              --[
+              K( <'CERT', $S, $A, 'pq', pk(x), 
+                  sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+              )
+              ]->
+               [
+               In( <'CERT', $S, $A, 'pq', pk(x), 
+                    sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+               )
+               ]
+    #vr.10: instance (modulo AC) P3_Hello:
+               [ St_Cleared( $C, $S ), Fr( ~n.1 ) ]
+              --[ SentCH( $C, $S, ~n.1 ) ]->
+               [ Out( <'CH', ~n.1> ), St_P3_WaitCert( $C, $S, ~n.1 ) ]
+    #vr.11: instance (modulo AC) d_0_snd:
+               [ !KD( <'CH', ~n.1> ) ] --> [ !KD( ~n.1 ) ]
+    #vf.12: instance (modulo AC) Fresh:
+               [ ] --> [ Fr( ~kaC.1 ) ]
+    #vf.13: instance (modulo AC) Fresh:
+               [ ] --> [ Fr( ~kaP ) ]
+    #vr.13: instance (modulo AC) P2_ValidateChain_Auth:
+               [
+               St_P2_ValidateAuth( $C, $S, ~n, $A, 'pq', pk(x),
+                                   sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'
+               ),
+               !Trusted( $C, $A, 'pq', pk(~kaP) )
+               ]
+              --[ Eq( true, true ), ChainOK( $C, $S, $A, 'pq' ) ]->
+               [
+               St_P2_WaitCVAuth( $C, $S, ~n, 'pq', $A, pk(x),
+                                 sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'
+               )
+               ]
+    #vr.14: instance (modulo AC) P2_RecvCert_Auth:
+               [
+               St_P2_WaitCert( $C, $S, ~n ),
+               In( <'CERT', $S, $A, 'pq', pk(x), 
+                    sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+               )
+               ]
+              --[ RecvCert( $C, $S, 'pq', 'zero' ) ]->
+               [
+               St_P2_ValidateAuth( $C, $S, ~n, $A, 'pq', pk(x),
+                                   sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'
+               )
+               ]
+    #vr.15: instance (modulo AC) Client_Trusts:
+               [ !AnchorPk( $A, 'pq', pk(~kaP) ) ]
+              --[ Trusts( $C, $A, 'pq' ) ]->
+               [ !Trusted( $C, $A, 'pq', pk(~kaP) ) ]
+    #vr.17: instance (modulo AC) Anchor_Setup:
+               [ Fr( ~kaC.1 ), Fr( ~kaP ) ]
+              --[ AnchorUp( $A ) ]->
+               [
+               !Anchor( $A, 'classical', ~kaC.1 ), !Anchor( $A, 'pq', ~kaP ),
+               !AnchorPk( $A, 'classical', pk(~kaC.1) ),
+               !AnchorPk( $A, 'pq', pk(~kaP) ), Out( pk(~kaC.1) ), Out( pk(~kaP) )
+               ]
+    #vr.68: instance (modulo AC) P3_ValidateChain:
+               [
+               St_P3_Validate( $C, $S, ~n.1, $A.69, 'classical', pk(x.1),
+                               sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm
+               ),
+               !Trusted( $C, $A.69, 'classical', pk(~kaC.70) )
+               ]
+              --[ Eq( true, true ), ChainOK( $C, $S, $A.69, 'classical' ) ]->
+               [
+               St_P3_WaitCV( $C, $S, ~n.1, 'classical', $A.69, pk(x.1),
+                             sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm
+               )
+               ]
+    #vr.71: instance (modulo AC) P3_RecvCert:
+               [
+               St_P3_WaitCert( $C, $S, ~n.1 ),
+               In( <'CERT', $S, $A.69, 'classical', pk(x.1), 
+                    sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+               )
+               ]
+              --[ RecvCert( $C, $S, 'classical', cm ) ]->
+               [
+               St_P3_Validate( $C, $S, ~n.1, $A.69, 'classical', pk(x.1),
+                               sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm
+               )
+               ]
+    #vf.72: instance (modulo AC) isend:
+               [
+               !KU( <'CERT', $S, $A.69, 'classical', pk(x.1), 
+                     sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+               )
+               ]
+              --[
+              K( <'CERT', $S, $A.69, 'classical', pk(x.1), 
+                  sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+              )
+              ]->
+               [
+               In( <'CERT', $S, $A.69, 'classical', pk(x.1), 
+                    sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+               )
+               ]
+    #vr.73: instance (modulo AC) Client_Trusts:
+               [ !AnchorPk( $A.69, 'classical', pk(~kaC.70) ) ]
+              --[ Trusts( $C, $A.69, 'classical' ) ]->
+               [ !Trusted( $C, $A.69, 'classical', pk(~kaC.70) ) ]
+    #vr.76: instance (modulo AC) Anchor_Setup:
+               [ Fr( ~kaC.70 ), Fr( ~kaP.77 ) ]
+              --[ AnchorUp( $A.69 ) ]->
+               [
+               !Anchor( $A.69, 'classical', ~kaC.70 ),
+               !Anchor( $A.69, 'pq', ~kaP.77 ),
+               !AnchorPk( $A.69, 'classical', pk(~kaC.70) ),
+               !AnchorPk( $A.69, 'pq', pk(~kaP.77) ), Out( pk(~kaC.70) ),
+               Out( pk(~kaP.77) )
+               ]
+    #vf.78: instance (modulo AC) Fresh:
+               [ ] --> [ Fr( ~kaC.70 ) ]
+    #vf.79: instance (modulo AC) Fresh:
+               [ ] --> [ Fr( ~kaP.77 ) ]
+  actions:
+    !KU( <~n, 
+          sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+               x)
+         >
+    ) @ #vk.2,
+    !KU( <~n.1, 
+          sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+               x.1)
+         >
+    ) @ #vk.3,
+    !KU( <$S, ~n, 
+          sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+               x)
+         >
+    ) @ #vk.4,
+    !KU( <'CV', $S, ~n, 
+          sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+               x)
+         >
+    ) @ #vk.5,
+    !KU( 'CV' ) @ #vk.6,
+    !KU( <'CV', $S, ~n.2, 
+          sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+               x.2)
+         >
+    ) @ #vk.7,
+    !KU( <'CV', $S, ~n.1, 
+          sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+               x.1)
+         >
+    ) @ #vk.8,
+    !KU( $S ) @ #vk.11,
+    !KU( <$S, ~n.1, 
+          sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+               x.1)
+         >
+    ) @ #vk.12,
+    !KU( <$S, ~n.2, 
+          sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+               x.2)
+         >
+    ) @ #vk.13,
+    !KU( <$S, $A.2, 'pq', pk(x.2), 
+          sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.14,
+    !KU( <$S, $A, 'pq', pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 
+          'zero'>
+    ) @ #vk.15,
+    !KU( sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+               sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+              x)
+    ) @ #vk.16,
+    !KU( <'CERT', $S, $A.2, 'pq', pk(x.2), 
+          sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.17,
+    !KU( <~n.2, 
+          sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+               x.2)
+         >
+    ) @ #vk.18,
+    !KU( ~n.2 ) @ #vk.19,
+    !KU( sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+               sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+              x.2)
+    ) @ #vk.20,
+    !KU( 'CERT' ) @ #vk.21,
+    !KU( <'CERT', $S, $A, 'pq', pk(x), 
+          sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.22,
+    !KU( <$A.2, 'pq', pk(x.2), 
+          sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.25,
+    !KU( $A.2 ) @ #vk.26,
+    !KU( <'pq', pk(x.2), sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 
+          'nonzero'>
+    ) @ #vk.27,
+    !KU( 'pq' ) @ #vk.28,
+    !KU( <'pq', pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.29,
+    !KU( <$A, 'pq', pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'
+         >
+    ) @ #vk.32,
+    !KU( <pk(x.2), sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.34,
+    !KU( pk(x.2) ) @ #vk.35,
+    !KU( <sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.36,
+    !KU( sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1) ) @ #vk.37,
+    !KU( 'nonzero' ) @ #vk.38,
+    !KU( sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+               sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+              x.1)
+    ) @ #vk.41,
+    !KU( $A ) @ #vk.50,
+    !KU( <pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.51,
+    !KU( pk(x) ) @ #vk.52,
+    !KU( <sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'> ) @ #vk.53,
+    !KU( sign(<'tbs', $S, pk(x), 'pq'>, ~kaP) ) @ #vk.54,
+    !KU( 'zero' ) @ #vk.55,
+    !KU( <'CERT', $S, $A.69, 'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.114,
+    !KU( <$S, $A.69, 'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.118,
+    !KU( <$A.69, 'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.124,
+    !KU( $A.69 ) @ #vk.125,
+    !KU( <'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.126,
+    !KU( 'classical' ) @ #vk.127,
+    !KU( <pk(x.1), sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm
+         >
+    ) @ #vk.128,
+    !KU( pk(x.1) ) @ #vk.129,
+    !KU( <sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.130,
+    !KU( sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70) ) @ #vk.131,
+    !KU( cm ) @ #vk.132
+  edges:
+    (#c, 0) >--> (#vr.10, 0), (#vf, 0) >--> (#c, 1),
+    (#vl, 0) >--> (#vr.1, 0), (#vr, 0) >--> (#vl, 0),
+    (#vr, 1) >--> (#vr.14, 0), (#vf.1, 0) >--> (#vr, 1),
+    (#vl.1, 0) >--> (#vr.11, 0), (#vr.1, 0) >--> (#vk, 0),
+    (#vf.2, 0) >--> (#vr.3, 1), (#vr.2, 0) >--> (#vr, 0),
+    (#vf.3, 0) >--> (#vr.5, 1), (#vr.3, 0) >--> (#vr.2, 0),
+    (#vf.4, 0) >--> (#vr.7, 1), (#vr.4, 0) >--> (#vr.3, 0),
+    (#vf.5, 0) >--> (#vr.8, 0), (#vr.5, 0) >--> (#vr.4, 0),
+    (#vf.6, 0) >--> (#vr.8, 1), (#vr.6, 0) >--> (#vr.4, 1),
+    (#vf.7, 0) >--> (#k, 1), (#vr.7, 1) >--> (#vr.5, 0),
+    (#vf.8, 0) >--> (#vr.10, 1), (#vr.8, 3) >--> (#vr.6, 0),
+    (#vf.9, 0) >--> (#c, 1), (#vr.9, 0) >--> (#vr.7, 0),
+    (#vf.10, 0) >--> (#vr.14, 1), (#vr.10, 0) >--> (#vl.1, 0),
+    (#vr.10, 1) >--> (#vr.71, 0), (#vr.11, 0) >--> (#vk.1, 0),
+    (#vf.12, 0) >--> (#vr.17, 0), (#vf.13, 0) >--> (#vr.17, 1),
+    (#vr.13, 0) >--> (#c, 0), (#vr.14, 0) >--> (#vr.13, 0),
+    (#vr.15, 0) >--> (#vr.13, 1), (#vr.17, 3) >--> (#vr.15, 0),
+    (#vr.68, 0) >--> (#k, 0), (#vr.71, 0) >--> (#vr.68, 0),
+    (#vf.72, 0) >--> (#vr.71, 1), (#vr.73, 0) >--> (#vr.68, 1),
+    (#vr.76, 2) >--> (#vr.73, 0), (#vf.78, 0) >--> (#vr.76, 0),
+    (#vf.79, 0) >--> (#vr.76, 1)
+  less:
+    #c < #k: induced by formula, #vk < #vk.2: induced by adversary,
+    #vr < #c: induced by fresh value,
+    #vr < #vf: induced by fresh value,
+    #vr < #vk: induced by fresh value,
+    #vr < #vl: induced by fresh value,
+    #vr < #vr.1: induced by fresh value,
+    #vr < #vf.9: induced by fresh value,
+    #vr < #vr.13: induced by fresh value,
+    #vr < #vr.14: induced by fresh value,
+    #vk.1 < #vk.3: induced by adversary,
+    #vr.1 < #vk: induced by normal form condition,
+    #vk.2 < #vk.4: induced by adversary,
+    #vk.3 < #vk.12: induced by adversary,
+    #vk.4 < #vk.5: induced by adversary,
+    #vk.5 < #vf: induced by adversary,
+    #vk.5 < #vf.9: induced by adversary,
+    #vk.6 < #vk.5: induced by adversary,
+    #vk.6 < #vk.7: induced by adversary,
+    #vk.6 < #vk.8: induced by adversary,
+    #vk.7 < #vf.2: induced by adversary,
+    #vr.7 < #vf.2: induced by fresh value,
+    #vr.7 < #vr.3: induced by fresh value,
+    #vr.7 < #vr.4: induced by fresh value,
+    #vr.7 < #vr.5: induced by fresh value,
+    #vk.8 < #vf.7: induced by adversary,
+    #vr.8 < #vf.2: induced by fresh value,
+    #vr.8 < #vf.3: induced by fresh value,
+    #vr.8 < #vr.3: induced by fresh value,
+    #vr.8 < #vr.4: induced by fresh value,
+    #vr.8 < #vr.5: induced by fresh value,
+    #vr.8 < #vr.6: induced by fresh value,
+    #vr.10 < #k: induced by fresh value,
+    #vr.10 < #vk.1: induced by fresh value,
+    #vr.10 < #vl.1: induced by fresh value,
+    #vr.10 < #vf.7: induced by fresh value,
+    #vr.10 < #vr.11: induced by fresh value,
+    #vr.10 < #vr.68: induced by fresh value,
+    #vr.10 < #vr.71: induced by fresh value,
+    #vk.11 < #vk.4: induced by adversary,
+    #vk.11 < #vk.12: induced by adversary,
+    #vk.11 < #vk.13: induced by adversary,
+    #vk.11 < #vk.14: induced by adversary,
+    #vk.11 < #vk.15: induced by adversary,
+    #vk.11 < #vk.118: induced by adversary,
+    #vr.11 < #vk.1: induced by normal form condition,
+    #vk.12 < #vk.8: induced by adversary,
+    #vk.13 < #vk.7: induced by adversary,
+    #vk.14 < #vk.17: induced by adversary,
+    #vk.15 < #vk.22: induced by adversary,
+    #vk.16 < #vk.2: induced by adversary,
+    #vk.17 < #vf.3: induced by adversary,
+    #vr.17 < #c: induced by fresh value,
+    #vr.17 < #vf: induced by fresh value,
+    #vr.17 < #vf.9: induced by fresh value,
+    #vr.17 < #vf.10: induced by fresh value,
+    #vr.17 < #vr.13: induced by fresh value,
+    #vr.17 < #vr.14: induced by fresh value,
+    #vr.17 < #vr.15: induced by fresh value,
+    #vk.18 < #vk.13: induced by adversary,
+    #vk.19 < #vk.18: induced by adversary,
+    #vk.20 < #vk.18: induced by adversary,
+    #vk.21 < #vk.17: induced by adversary,
+    #vk.21 < #vk.22: induced by adversary,
+    #vk.21 < #vk.114: induced by adversary,
+    #vk.22 < #vf.10: induced by adversary,
+    #vk.25 < #vk.14: induced by adversary,
+    #vk.26 < #vk.25: induced by adversary,
+    #vk.27 < #vk.25: induced by adversary,
+    #vk.28 < #vk.27: induced by adversary,
+    #vk.28 < #vk.29: induced by adversary,
+    #vk.29 < #vk.32: induced by adversary,
+    #vk.32 < #vk.15: induced by adversary,
+    #vk.34 < #vk.27: induced by adversary,
+    #vk.35 < #vk.34: induced by adversary,
+    #vk.36 < #vk.34: induced by adversary,
+    #vk.37 < #vk.36: induced by adversary,
+    #vk.38 < #vk.36: induced by adversary,
+    #vk.41 < #vk.3: induced by adversary,
+    #vk.50 < #vk.32: induced by adversary,
+    #vk.51 < #vk.29: induced by adversary,
+    #vk.52 < #vk.51: induced by adversary,
+    #vk.53 < #vk.51: induced by adversary,
+    #vk.54 < #vk.53: induced by adversary,
+    #vk.55 < #vk.53: induced by adversary,
+    #vr.76 < #k: induced by fresh value,
+    #vr.76 < #vf.7: induced by fresh value,
+    #vr.76 < #vr.68: induced by fresh value,
+    #vr.76 < #vr.71: induced by fresh value,
+    #vr.76 < #vf.72: induced by fresh value,
+    #vr.76 < #vr.73: induced by fresh value,
+    #vk.114 < #vf.72: induced by adversary,
+    #vk.118 < #vk.114: induced by adversary,
+    #vk.124 < #vk.118: induced by adversary,
+    #vk.125 < #vk.124: induced by adversary,
+    #vk.126 < #vk.124: induced by adversary,
+    #vk.127 < #vk.126: induced by adversary,
+    #vk.128 < #vk.126: induced by adversary,
+    #vk.129 < #vk.128: induced by adversary,
+    #vk.130 < #vk.128: induced by adversary,
+    #vk.131 < #vk.130: induced by adversary,
+    #vk.132 < #vk.130: induced by adversary
+  unsolved constraints:
+    !KU( <~n, 
+          sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+               x)
+         >
+    ) @ #vk.2 // nr: 8" (useful2)"
+    
+    !KU( <~n.1, 
+          sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+               x.1)
+         >
+    ) @ #vk.3 // nr: 46" (useful2)"
+    
+    !KU( <$S, ~n, 
+          sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+               x)
+         >
+    ) @ #vk.4 // nr: 6" (useful2)"
+    
+    !KU( <'CV', $S, ~n, 
+          sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+               x)
+         >
+    ) @ #vk.5 // nr: 4" (useful2)"
+    
+    !KU( 'CV' ) @ #vk.6 // nr: 5" (currently deducible)"
+    
+    !KU( <'CV', $S, ~n.2, 
+          sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+               x.2)
+         >
+    ) @ #vk.7 // nr: 13" (useful2)"
+    
+    !KU( <'CV', $S, ~n.1, 
+          sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+               x.1)
+         >
+    ) @ #vk.8 // nr: 42" (useful2)"
+    
+    !KU( $S ) @ #vk.11 // nr: 7" (currently deducible)"
+    
+    !KU( <$S, ~n.1, 
+          sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+               x.1)
+         >
+    ) @ #vk.12 // nr: 44" (useful2)"
+    
+    !KU( <$S, ~n.2, 
+          sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+               x.2)
+         >
+    ) @ #vk.13 // nr: 15" (useful2)"
+    
+    !KU( <$S, $A.2, 'pq', pk(x.2), 
+          sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.14 // nr: 17" (useful2)"
+    
+    !KU( <$S, $A, 'pq', pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 
+          'zero'>
+    ) @ #vk.15 // nr: 56" (useful2)"
+    
+    !KU( sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+               sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+              x)
+    ) @ #vk.16 // nr: 11" (useful2)"
+    
+    !KU( <'CERT', $S, $A.2, 'pq', pk(x.2), 
+          sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.17 // nr: 21" (useful2)"
+    
+    !KU( <~n.2, 
+          sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+               x.2)
+         >
+    ) @ #vk.18 // nr: 18" (useful2)"
+    
+    !KU( ~n.2 ) @ #vk.19 // nr: 19" (currently deducible)"
+    
+    !KU( sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+               sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+              x.2)
+    ) @ #vk.20 // nr: 20" (useful2)"
+    
+    !KU( 'CERT' ) @ #vk.21 // nr: 22" (currently deducible)"
+    
+    !KU( <'CERT', $S, $A, 'pq', pk(x), 
+          sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.22 // nr: 62" (useful2)"
+    
+    !KU( <$A.2, 'pq', pk(x.2), 
+          sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.25 // nr: 23" (useful2)"
+    
+    !KU( $A.2 ) @ #vk.26 // nr: 24" (currently deducible)"
+    
+    !KU( <'pq', pk(x.2), sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 
+          'nonzero'>
+    ) @ #vk.27 // nr: 25" (useful2)"
+    
+    !KU( 'pq' ) @ #vk.28 // nr: 26" (currently deducible)"
+    
+    !KU( <'pq', pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.29 // nr: 67" (useful2)"
+    
+    !KU( <$A, 'pq', pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'
+         >
+    ) @ #vk.32 // nr: 65" (useful2)"
+    
+    !KU( <pk(x.2), sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.34 // nr: 27" (useful2)"
+    
+    !KU( pk(x.2) ) @ #vk.35 // nr: 28" (probably constructible)"
+    
+    !KU( <sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.36 // nr: 29" (useful2)"
+    
+    !KU( sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1)
+    ) @ #vk.37 // nr: 30" (useful2)"
+    
+    !KU( 'nonzero' ) @ #vk.38 // nr: 31" (currently deducible)"
+    
+    !KU( sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+               sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+              x.1)
+    ) @ #vk.41 // nr: 49" (useful2)"
+    
+    !KU( $A ) @ #vk.50 // nr: 66" (currently deducible)"
+    
+    !KU( <pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.51 // nr: 70" (useful2)"
+    
+    !KU( pk(x) ) @ #vk.52 // nr: 71" (probably constructible)"
+    
+    !KU( <sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.53 // nr: 72" (useful2)"
+    
+    !KU( sign(<'tbs', $S, pk(x), 'pq'>, ~kaP)
+    ) @ #vk.54 // nr: 73" (useful2)"
+    
+    !KU( 'zero' ) @ #vk.55 // nr: 74" (currently deducible)"
+    
+    !KU( <'CERT', $S, $A.69, 'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.114 // nr: 141" (useful2)"
+    
+    !KU( <$S, $A.69, 'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.118 // nr: 145" (useful2)"
+    
+    !KU( <$A.69, 'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.124 // nr: 151" (useful2)"
+    
+    !KU( $A.69 ) @ #vk.125 // nr: 152" (currently deducible)"
+    
+    !KU( <'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.126 // nr: 153" (useful2)"
+    
+    !KU( 'classical' ) @ #vk.127 // nr: 154" (currently deducible)"
+    
+    !KU( <pk(x.1), sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm
+         >
+    ) @ #vk.128 // nr: 155" (useful2)"
+    
+    !KU( pk(x.1) ) @ #vk.129 // nr: 156" (probably constructible)"
+    
+    !KU( <sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.130 // nr: 157" (useful2)"
+    
+    !KU( sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70)
+    ) @ #vk.131 // nr: 158" (useful2)"
+    
+    !KU( cm ) @ #vk.132 // nr: 159" (probably constructible)"
+  last: none
+  
+  formulas: ∀ #j. (ServerWithdrew( $S, ~n ) @ #j) ⇒ ¬(#j < #c)
+  
+  subterms:
+  
+  equations:
+    subst:
+      $A  <~ {$A.3, $A.82}
+      $C  <~ {$C.1}
+      $S  <~ {$S.1}
+      ~kaC  <~ {~kaC.2, ~kaC.110}
+      ~kaP  <~ {~kaP.2, ~kaP.84}
+      ~n  <~ {~n.3, ~n.81}
+      x  <~ {x.3, x.83}
+      #c  <~ {#vr.12, #vr.80}
+      #vf  <~ {#vf.9, #vf.85}
+      #vk  <~ {#vk.48, #vk.137}
+      #vr  <~ {#vr.16, #vr.90}
+      ~kaC.1  <~ {~kaC.3, ~kaC.93}
+      ~kaP.1  <~ {~kaP.3, ~kaP.101}
+      #vf.1  <~ {#vf.11, #vf.91}
+      $A.2  <~ {$A.4, $A.99}
+      ~n.2  <~ {~n.4, ~n.98}
+      x.2  <~ {x.4, x.100}
+      #vf.2  <~ {#vf.14, #vf.102}
+      #vk.2  <~ {#vk.47, #vk.136}
+      #vr.2  <~ {#vr.18, #vr.96}
+      #vf.3  <~ {#vf.15, #vf.105}
+      #vr.3  <~ {#vr.19, #vr.97}
+      #vf.4  <~ {#vf.16, #vf.108}
+      #vk.4  <~ {#vk.42, #vk.120}
+      #vr.4  <~ {#vr.20, #vr.103}
+      #vf.5  <~ {#vf.17, #vf.111}
+      #vk.5  <~ {#vk.9, #vk.133}
+      #vr.5  <~ {#vr.21, #vr.104}
+      #vf.6  <~ {#vf.18, #vf.112}
+      #vk.6  <~ {#vk.134}
+      #vr.6  <~ {#vr.22, #vr.106}
+      #vk.7  <~ {#vk.10, #vk.135}
+      #vr.7  <~ {#vr.23, #vr.107}
+      #vf.8  <~ {#vf.75}
+      #vr.8  <~ {#vr.24, #vr.109}
+      #vr.9  <~ {#vr.25, #vr.113}
+      #vf.10  <~ {#vf.19, #vf.88}
+      #vr.10  <~ {#vr.74}
+      #vk.11  <~ {#vk.43, #vk.119}
+      #vf.12  <~ {#vf.20, #vf.94}
+      #vf.13  <~ {#vf.21, #vf.95}
+      #vk.13  <~ {#vk.45, #vk.122}
+      #vr.13  <~ {#vr.26, #vr.86}
+      #vk.14  <~ {#vk.46, #vk.123}
+      #vr.14  <~ {#vr.27, #vr.87}
+      #vk.15  <~ {#vk.44, #vk.121}
+      #vr.15  <~ {#vr.28, #vr.89}
+      #vk.16  <~ {#vk.49, #vk.138}
+      #vk.17  <~ {#vk.23, #vk.117}
+      #vr.17  <~ {#vr.29, #vr.92}
+      #vk.18  <~ {#vk.57, #vk.149}
+      #vk.19  <~ {#vk.58, #vk.150}
+      #vk.20  <~ {#vk.59, #vk.151}
+      #vk.21  <~ {#vk.115}
+      #vk.22  <~ {#vk.24, #vk.116}
+      #vk.25  <~ {#vk.33, #vk.152}
+      #vk.26  <~ {#vk.60, #vk.153}
+      #vk.27  <~ {#vk.30, #vk.143}
+      #vk.28  <~ {#vk.142}
+      #vk.29  <~ {#vk.31, #vk.141}
+      #vk.32  <~ {#vk.63, #vk.139}
+      #vk.34  <~ {#vk.40, #vk.154}
+      #vk.35  <~ {#vk.61, #vk.155}
+      #vk.36  <~ {#vk.39, #vk.156}
+      #vk.37  <~ {#vk.62, #vk.157}
+      #vk.38  <~ {#vk.158}
+      #vk.50  <~ {#vk.64, #vk.140}
+      #vk.51  <~ {#vk.65, #vk.144}
+      #vk.52  <~ {#vk.66, #vk.145}
+      #vk.53  <~ {#vk.56, #vk.146}
+      #vk.54  <~ {#vk.67, #vk.147}
+      #vk.55  <~ {#vk.148}
+      $A.69  <~ {A.1}
+      sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70)  <~ {csig}
+    conj:
+  
+  lemmas:
+    ∀ A #i #j. (AnchorUp( A ) @ #i) ∧ (AnchorUp( A ) @ #j) ⇒ #i = #j
+    
+    ∀ C S cls #i #j.
+     (InitialSession( C, S, cls ) @ #i) ∧ (Caches( C, S ) @ #j)
+    ⇒
+     #i < #j
+    
+    ∀ C S #i #j.
+     (ClientInit( C, S ) @ #i) ∧ (ClientInit( C, S ) @ #j) ⇒ #i = #j
+    
+    ∀ S #i #j. (ServerUp( S ) @ #i) ∧ (ServerUp( S ) @ #j) ⇒ #i = #j
+    
+    ∀ x y #i. (Eq( x, y ) @ #i) ⇒ x = y
+  
+  allowed cases: refined
+  
+  solved formulas:
+    #vr.8 = #vr.8
+    
+    #vr.9 = #vr.9
+    
+    #vr.17 = #vr.17
+    
+    #vr.76 = #vr.76
+    
+    true = true
+    
+    ∃ C S n #c #k.
+     (ClearedOn( C, S, n ) @ #c) ∧ (Accepted( C, S, 'classical' ) @ #k)
+    ∧
+     (#c < #k) ∧ (∀ #j. (ServerWithdrew( S, n ) @ #j) ⇒ ¬(#j < #c))
+  
+  unsolved constraints:
+    !KU( <~n, 
+          sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+               x)
+         >
+    ) @ #vk.2 // nr: 8" (useful2)"
+    
+    !KU( <~n.1, 
+          sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+               x.1)
+         >
+    ) @ #vk.3 // nr: 46" (useful2)"
+    
+    !KU( <$S, ~n, 
+          sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+               x)
+         >
+    ) @ #vk.4 // nr: 6" (useful2)"
+    
+    !KU( <'CV', $S, ~n, 
+          sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+                sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+               x)
+         >
+    ) @ #vk.5 // nr: 4" (useful2)"
+    
+    !KU( 'CV' ) @ #vk.6 // nr: 5" (currently deducible)"
+    
+    !KU( <'CV', $S, ~n.2, 
+          sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+               x.2)
+         >
+    ) @ #vk.7 // nr: 13" (useful2)"
+    
+    !KU( <'CV', $S, ~n.1, 
+          sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+               x.1)
+         >
+    ) @ #vk.8 // nr: 42" (useful2)"
+    
+    !KU( $S ) @ #vk.11 // nr: 7" (currently deducible)"
+    
+    !KU( <$S, ~n.1, 
+          sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+                sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+               x.1)
+         >
+    ) @ #vk.12 // nr: 44" (useful2)"
+    
+    !KU( <$S, ~n.2, 
+          sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+               x.2)
+         >
+    ) @ #vk.13 // nr: 15" (useful2)"
+    
+    !KU( <$S, $A.2, 'pq', pk(x.2), 
+          sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.14 // nr: 17" (useful2)"
+    
+    !KU( <$S, $A, 'pq', pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 
+          'zero'>
+    ) @ #vk.15 // nr: 56" (useful2)"
+    
+    !KU( sign(<'CV', $S, ~n, $A, 'pq', pk(x), 
+               sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>,
+              x)
+    ) @ #vk.16 // nr: 11" (useful2)"
+    
+    !KU( <'CERT', $S, $A.2, 'pq', pk(x.2), 
+          sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.17 // nr: 21" (useful2)"
+    
+    !KU( <~n.2, 
+          sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+                sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+               x.2)
+         >
+    ) @ #vk.18 // nr: 18" (useful2)"
+    
+    !KU( ~n.2 ) @ #vk.19 // nr: 19" (currently deducible)"
+    
+    !KU( sign(<'CV', $S, ~n.2, $A.2, 'pq', pk(x.2), 
+               sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>,
+              x.2)
+    ) @ #vk.20 // nr: 20" (useful2)"
+    
+    !KU( 'CERT' ) @ #vk.21 // nr: 22" (currently deducible)"
+    
+    !KU( <'CERT', $S, $A, 'pq', pk(x), 
+          sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.22 // nr: 62" (useful2)"
+    
+    !KU( <$A.2, 'pq', pk(x.2), 
+          sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.25 // nr: 23" (useful2)"
+    
+    !KU( $A.2 ) @ #vk.26 // nr: 24" (currently deducible)"
+    
+    !KU( <'pq', pk(x.2), sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 
+          'nonzero'>
+    ) @ #vk.27 // nr: 25" (useful2)"
+    
+    !KU( 'pq' ) @ #vk.28 // nr: 26" (currently deducible)"
+    
+    !KU( <'pq', pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.29 // nr: 67" (useful2)"
+    
+    !KU( <$A, 'pq', pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'
+         >
+    ) @ #vk.32 // nr: 65" (useful2)"
+    
+    !KU( <pk(x.2), sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.34 // nr: 27" (useful2)"
+    
+    !KU( pk(x.2) ) @ #vk.35 // nr: 28" (probably constructible)"
+    
+    !KU( <sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'>
+    ) @ #vk.36 // nr: 29" (useful2)"
+    
+    !KU( sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1)
+    ) @ #vk.37 // nr: 30" (useful2)"
+    
+    !KU( 'nonzero' ) @ #vk.38 // nr: 31" (currently deducible)"
+    
+    !KU( sign(<'CV', $S, ~n.1, $A.69, 'classical', pk(x.1), 
+               sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>,
+              x.1)
+    ) @ #vk.41 // nr: 49" (useful2)"
+    
+    !KU( $A ) @ #vk.50 // nr: 66" (currently deducible)"
+    
+    !KU( <pk(x), sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.51 // nr: 70" (useful2)"
+    
+    !KU( pk(x) ) @ #vk.52 // nr: 71" (probably constructible)"
+    
+    !KU( <sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'>
+    ) @ #vk.53 // nr: 72" (useful2)"
+    
+    !KU( sign(<'tbs', $S, pk(x), 'pq'>, ~kaP)
+    ) @ #vk.54 // nr: 73" (useful2)"
+    
+    !KU( 'zero' ) @ #vk.55 // nr: 74" (currently deducible)"
+    
+    !KU( <'CERT', $S, $A.69, 'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.114 // nr: 141" (useful2)"
+    
+    !KU( <$S, $A.69, 'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.118 // nr: 145" (useful2)"
+    
+    !KU( <$A.69, 'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.124 // nr: 151" (useful2)"
+    
+    !KU( $A.69 ) @ #vk.125 // nr: 152" (currently deducible)"
+    
+    !KU( <'classical', pk(x.1), 
+          sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.126 // nr: 153" (useful2)"
+    
+    !KU( 'classical' ) @ #vk.127 // nr: 154" (currently deducible)"
+    
+    !KU( <pk(x.1), sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm
+         >
+    ) @ #vk.128 // nr: 155" (useful2)"
+    
+    !KU( pk(x.1) ) @ #vk.129 // nr: 156" (probably constructible)"
+    
+    !KU( <sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm>
+    ) @ #vk.130 // nr: 157" (useful2)"
+    
+    !KU( sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70)
+    ) @ #vk.131 // nr: 158" (useful2)"
+    
+    !KU( cm ) @ #vk.132 // nr: 159" (probably constructible)"
+  
+  solved constraints:
+    ClearedOn( $C, $S, ~n
+    ) @ #c // nr: 0 (from rule P2_CV_PQ_Withdraw_Auth)" (useful2)"
+    
+    Accepted( $C, $S, 'classical'
+    ) @ #k // nr: 1 (from rule P3_CV_Classical)" (useful2)"
+    
+    !KU( ~n ) @ #vk // nr: 9 (from rule Coerce)" (currently deducible)"
+    
+    !KU( ~n.1
+    ) @ #vk.1 // nr: 47 (from rule Coerce)" (currently deducible)"
+    
+    St_P2_WaitCVAuth( $C, $S, ~n, 'pq', $A, pk(x),
+                      sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'
+    ) ▶₀ #c // nr: 3 (from rule P2_CV_PQ_Withdraw_Auth)" (useful2)"
+    
+    St_P3_WaitCV( $C, $S, ~n.1, 'classical', $A.69, pk(x.1),
+                  sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm
+    ) ▶₀ #k // nr: 41 (from rule P3_CV_Classical)" (useful2)"
+    
+    St_Committed( $C, $S
+    ) ▶₀ #vr // nr: 32 (from rule P2_Hello)" (useful2)"
+    
+    St_P1_Done( $C, $S, 'nonzero'
+    ) ▶₀ #vr.2 // nr: 33 (from rule P1_Write_Commitment)" (useful2)"
+    
+    St_P1_WaitCV( $C, $S, ~n.2, 'pq', $A.2, pk(x.2),
+                  sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'
+    ) ▶₀ #vr.3 // nr: 34 (from rule P1_CV_PQ)" (useful2)"
+    
+    St_P1_Validate( $C, $S, ~n.2, $A.2, 'pq', pk(x.2),
+                    sign(<'tbs', $S, pk(x.2), 'pq'>, ~kaP.1), 'nonzero'
+    ) ▶₀ #vr.4 // nr: 35 (from rule P1_ValidateChain)" (useful2)"
+    
+    !Trusted( $C, $A.2, 'pq', pk(~kaP.1)
+    ) ▶₁ #vr.4 // nr: 36 (from rule P1_ValidateChain)" (useful2)"
+    
+    St_P1_WaitCert( $C, $S, ~n.2
+    ) ▶₀ #vr.5 // nr: 37 (from rule P1_RecvCert)" (useful2)"
+    
+    !AnchorPk( $A.2, 'pq', pk(~kaP.1)
+    ) ▶₀ #vr.6 // nr: 38 (from rule Client_Trusts)" (useful2)"
+    
+    St_None( $C, $S
+    ) ▶₀ #vr.7 // nr: 39 (from rule P1_Hello)" (useful2)"
+    
+    St_Cleared( $C, $S
+    ) ▶₀ #vr.10 // nr: 85 (from rule P3_Hello)" (useful2)"
+    
+    St_P2_ValidateAuth( $C, $S, ~n, $A, 'pq', pk(x),
+                        sign(<'tbs', $S, pk(x), 'pq'>, ~kaP), 'zero'
+    ) ▶₀ #vr.13 // nr: 87 (from rule P2_ValidateChain_Auth)" (useful2)"
+    
+    !Trusted( $C, $A, 'pq', pk(~kaP)
+    ) ▶₁ #vr.13 // nr: 88 (from rule P2_ValidateChain_Auth)" (useful2)"
+    
+    St_P2_WaitCert( $C, $S, ~n
+    ) ▶₀ #vr.14 // nr: 89 (from rule P2_RecvCert_Auth)" (useful2)"
+    
+    !AnchorPk( $A, 'pq', pk(~kaP)
+    ) ▶₀ #vr.15 // nr: 90 (from rule Client_Trusts)" (useful2)"
+    
+    St_P3_Validate( $C, $S, ~n.1, $A.69, 'classical', pk(x.1),
+                    sign(<'tbs', $S, pk(x.1), 'classical'>, ~kaC.70), cm
+    ) ▶₀ #vr.68 // nr: 187 (from rule P3_ValidateChain)" (useful2)"
+    
+    !Trusted( $C, $A.69, 'classical', pk(~kaC.70)
+    ) ▶₁ #vr.68 // nr: 188 (from rule P3_ValidateChain)" (useful2)"
+    
+    St_P3_WaitCert( $C, $S, ~n.1
+    ) ▶₀ #vr.71 // nr: 189 (from rule P3_RecvCert)" (useful2)"
+    
+    !AnchorPk( $A.69, 'classical', pk(~kaC.70)
+    ) ▶₀ #vr.73 // nr: 190 (from rule Client_Trusts)" (useful2)"

@@ -1,0 +1,10 @@
+maude tool: 'maude'
+ checking version: 3.5.1. OK.
+ checking installation: OK.
+[Theory KeyedCommitment] Theory loaded
+[Theory KeyedCommitment] Theory translated
+[Theory KeyedCommitment] Derivation checks started
+[Theory KeyedCommitment] Derivation checks ended
+[Theory KeyedCommitment] Theory closed
+[Saturating Sources] Step 1 (Max 5)
+[Saturating Sources] Done

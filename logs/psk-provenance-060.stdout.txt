@@ -1,0 +1,374 @@
+theory PSKProvenance
+
+begin
+
+// Function signature and definition of the equational theory E
+
+functions: fst/1, h/1, mac/2, pair/2, snd/1
+equations: fst(<x.1, x.2>) = x.1, snd(<x.1, x.2>) = x.2
+
+rule (modulo E) Setup:
+   [ Fr( ~sig ) ]
+  --[ Initialised( ) ]->
+   [ !SignatureKey( ~sig ), InitialToken( ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction setup_once:
+  "∀ #i #j. ((Initialised( ) @ #i) ∧ (Initialised( ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ #i #j. ((Initialised( ) @ #i) ∧ (Initialised( ) @ #j)) ⇒ (#i = #j)"
+  */
+
+restriction equality:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  */
+
+rule (modulo E) OrderConfig:
+   [ ] --> [ !Order( 'before' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) OriginModeConfig:
+   [ ] --> [ !OriginMode( 'immediate' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) BeginBefore:
+   [ InitialToken( ), !Order( 'before' ), !OriginMode( 'immediate' ) ]
+  -->
+   [ NeedTicketBefore( ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) BeginAfter:
+   [ InitialToken( ), !Order( 'after' ), !OriginMode( 'immediate' ) ]
+  -->
+   [ NeedCommitBefore( ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) AuthConfig:
+   [ ] --> [ !AuthClass( 'pq' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) KexConfig:
+   [ ] --> [ !KexClass( 'classical' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) PQEligibility:
+   [ ] --> [ !EligibleOrigin( 'pq' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) ClassicalEligibility:
+   [ ] --> [ !EligibleOrigin( 'classical' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) BeginDelayed:
+   [ InitialToken( ), !Order( 'before' ), !OriginMode( 'delayed' ) ]
+  -->
+   [ NeedDelayedOrigin( ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) PrepareDelayedOrigin:
+   [ NeedDelayedOrigin( ), !AuthClass( auth ), !KexClass( kex ), Fr( ~seed )
+   ]
+  --[ OriginComplete( auth, kex ) ]->
+   [ PendingOrigin( ~seed, auth, kex ), NeedCommitDelayed( ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) CommitBetweenOriginAndTicket:
+   [ NeedCommitDelayed( ) ]
+  --[ Committed( 'server' ) ]->
+   [ !Commitment( 'server' ), NeedDelayedTicket( ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) IssueDelayedTicket:
+   [ PendingOrigin( seed, auth, kex ), NeedDelayedTicket( ), Fr( ~id ) ]
+  --[
+  TicketIssued( ~id, h(<'resumption', seed, ~id>), auth, kex, 'delayed' )
+  ]->
+   [
+   !Ticket( ~id, h(<'resumption', seed, ~id>), auth, kex ),
+   !ServerTicket( ~id, h(<'resumption', seed, ~id>) ),
+   !OriginSeed( seed, kex ), Issued( ), Out( ~id ), ResumeReady( )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) IssueBefore:
+   [
+   NeedTicketBefore( ), !AuthClass( auth ), !KexClass( kex ), Fr( ~seed ),
+   Fr( ~id )
+   ]
+  --[
+  OriginComplete( auth, kex ),
+  TicketIssued( ~id, h(<'resumption', ~seed, ~id>), auth, kex, 'before' )
+  ]->
+   [
+   !Ticket( ~id, h(<'resumption', ~seed, ~id>), auth, kex ),
+   !ServerTicket( ~id, h(<'resumption', ~seed, ~id>) ),
+   !OriginSeed( ~seed, kex ), Issued( ), Out( ~id ), NeedCommitAfter( )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) CommitAfter:
+   [ NeedCommitAfter( ) ]
+  --[ Committed( 'server' ) ]->
+   [ !Commitment( 'server' ), ResumeReady( ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) CommitBefore:
+   [ NeedCommitBefore( ) ]
+  --[ Committed( 'server' ) ]->
+   [ !Commitment( 'server' ), NeedTicketAfter( ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) IssueAfter:
+   [
+   NeedTicketAfter( ), !AuthClass( 'pq' ), !KexClass( kex ), Fr( ~seed ),
+   Fr( ~id )
+   ]
+  --[
+  OriginComplete( 'pq', kex ),
+  TicketIssued( ~id, h(<'resumption', ~seed, ~id>), 'pq', kex, 'after' )
+  ]->
+   [
+   !Ticket( ~id, h(<'resumption', ~seed, ~id>), 'pq', kex ),
+   !ServerTicket( ~id, h(<'resumption', ~seed, ~id>) ),
+   !OriginSeed( ~seed, kex ), Issued( ), Out( ~id ), ResumeReady( )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) RejectAfter:
+   [ NeedTicketAfter( ), !AuthClass( 'classical' ) ]
+  --[ RejectedFullOrigin( ) ]->
+   [ ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) ClientStart:
+   [
+   ResumeReady( ), !Commitment( 'server' ), !Ticket( id, psk, auth, kex ),
+   !EligibleOrigin( auth ), Fr( ~nc )
+   ]
+  --[ ClientResumeStarted( 'server', id, ~nc, auth, kex ) ]->
+   [
+   Out( <'CH', 'server', id, ~nc, 
+         mac(<'binder', 'server', id, ~nc>, h(<'binder-key', psk>))>
+   ),
+   Waiting( id, psk, auth, kex, ~nc )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) ServerRespond:
+   [
+   In( <'CH', 'server', id, nc, binder> ), !ServerTicket( id, psk ),
+   Fr( ~ns )
+   ]
+  --[
+  Eq( binder, mac(<'binder', 'server', id, nc>, h(<'binder-key', psk>)) ),
+  ServerResumed( 'server', id, nc, ~ns )
+  ]->
+   [
+   Out( <'SH', 'server', id, nc, ~ns, 
+         mac(<'finished', 'server', id, nc, ~ns>, h(<'finished-key', psk>))>
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) ClientAccept:
+   [
+   Waiting( id, psk, auth, kex, ~nc ),
+   In( <'SH', 'server', id, ~nc, ns, finished> )
+   ]
+  --[
+  Eq( finished,
+      mac(<'finished', 'server', id, ~nc, ns>, h(<'finished-key', psk>))
+  ),
+  Accepted( 'server', id, ~nc, ns, auth, kex )
+  ]->
+   [ ]
+
+  /* has exactly the trivial AC variant */
+
+lemma client_resumption_agreement:
+  all-traces
+  "∀ S id nc ns auth kex #i.
+    (Accepted( S, id, nc, ns, auth, kex ) @ #i) ⇒
+    (∃ #j. (ServerResumed( S, id, nc, ns ) @ #j) ∧ (#j < #i))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ S id nc ns auth kex #i.
+  (Accepted( S, id, nc, ns, auth, kex ) @ #i)
+ ∧
+  ∀ #j. (ServerResumed( S, id, nc, ns ) @ #j) ⇒ ¬(#j < #i)"
+*/
+by sorry
+
+lemma server_resumption_agreement:
+  all-traces
+  "∀ S id nc ns #i.
+    (ServerResumed( S, id, nc, ns ) @ #i) ⇒
+    (∃ auth kex #j.
+      (ClientResumeStarted( S, id, nc, auth, kex ) @ #j) ∧ (#j < #i))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ S id nc ns #i.
+  (ServerResumed( S, id, nc, ns ) @ #i)
+ ∧
+  ∀ auth kex #j.
+   (ClientResumeStarted( S, id, nc, auth, kex ) @ #j) ⇒ ¬(#j < #i)"
+*/
+simplify
+solve( !ServerTicket( id, psk ) ▶₁ #i )
+  case IssueBefore
+  solve( !KU( mac(<'binder', 'server', ~id, nc>,
+                  h(<'binder-key', h(<'resumption', ~seed, ~id>)>))
+         ) @ #vk.8 )
+    case ClientStart
+    by contradiction /* from formulas */
+  next
+    case c_mac
+    solve( !KU( h(<'binder-key', h(<'resumption', ~seed, ~id>)>) ) @ #vk.12 )
+      case c_h
+      solve( !KU( h(<'resumption', ~seed, ~id>) ) @ #vk.16 )
+        case c_h
+        by solve( !KU( ~seed ) @ #vk.20 )
+      qed
+    qed
+  qed
+qed
+
+lemma accepted_origin_is_pq:
+  all-traces
+  "∀ S id nc ns auth kex #i.
+    (Accepted( S, id, nc, ns, auth, kex ) @ #i) ⇒ (auth = 'pq')"
+/*
+guarded formula characterizing all counter-examples:
+"∃ S id nc ns auth kex #i.
+  (Accepted( S, id, nc, ns, auth, kex ) @ #i) ∧ ¬(auth = 'pq')"
+*/
+by sorry
+
+lemma psk_secret:
+  all-traces
+  "∀ id psk auth kex order #i.
+    (TicketIssued( id, psk, auth, kex, order ) @ #i) ⇒
+    (¬(∃ #j. K( psk ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ id psk auth kex order #i.
+  (TicketIssued( id, psk, auth, kex, order ) @ #i) ∧ ∃ #j. (K( psk ) @ #j)"
+*/
+by sorry
+
+lemma acceptance_reachable:
+  exists-trace
+  "∃ S id nc ns auth kex #i. Accepted( S, id, nc, ns, auth, kex ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ S id nc ns auth kex #i. (Accepted( S, id, nc, ns, auth, kex ) @ #i)"
+*/
+by sorry
+
+lemma ticket_before_commit_reachable:
+  exists-trace
+  "∃ id psk auth kex #i #j.
+    ((TicketIssued( id, psk, auth, kex, 'before' ) @ #i) ∧
+     (Committed( 'server' ) @ #j)) ∧
+    (#i < #j)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ id psk auth kex #i #j.
+  (TicketIssued( id, psk, auth, kex, 'before' ) @ #i) ∧
+  (Committed( 'server' ) @ #j)
+ ∧
+  #i < #j"
+*/
+by sorry
+
+lemma ticket_after_commit_reachable:
+  exists-trace
+  "∃ id psk kex #i #j.
+    ((Committed( 'server' ) @ #i) ∧
+     (TicketIssued( id, psk, 'pq', kex, 'after' ) @ #j)) ∧
+    (#i < #j)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ id psk kex #i #j.
+  (Committed( 'server' ) @ #i) ∧
+  (TicketIssued( id, psk, 'pq', kex, 'after' ) @ #j)
+ ∧
+  #i < #j"
+*/
+by sorry
+
+lemma delayed_ticket_order_reachable:
+  exists-trace
+  "∃ id psk auth kex #i #j #k.
+    ((((OriginComplete( auth, kex ) @ #i) ∧ (Committed( 'server' ) @ #j)) ∧
+      (TicketIssued( id, psk, auth, kex, 'delayed' ) @ #k)) ∧
+     (#i < #j)) ∧
+    (#j < #k)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ id psk auth kex #i #j #k.
+  (OriginComplete( auth, kex ) @ #i) ∧
+  (Committed( 'server' ) @ #j) ∧
+  (TicketIssued( id, psk, auth, kex, 'delayed' ) @ #k)
+ ∧
+  (#i < #j) ∧ (#j < #k)"
+*/
+by sorry
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.12.0
+Maude version 3.5.1
+Git revision: UNKNOWN, branch: UNKNOWN
+Compiled at: 2026-03-08 09:49:47.765662 UTC
+*/
+
+end
+
+==============================================================================
+summary of summaries:
+
+analyzed: pq_classical_kex_unbroken.spthy
+
+  processing time: 2.49s
+  
+  client_resumption_agreement (all-traces): analysis incomplete (1 steps)
+  server_resumption_agreement (all-traces): verified (7 steps)
+  accepted_origin_is_pq (all-traces): analysis incomplete (1 steps)
+  psk_secret (all-traces): analysis incomplete (1 steps)
+  acceptance_reachable (exists-trace): analysis incomplete (1 steps)
+  ticket_before_commit_reachable (exists-trace): analysis incomplete (1 steps)
+  ticket_after_commit_reachable (exists-trace): analysis incomplete (1 steps)
+  delayed_ticket_order_reachable (exists-trace): analysis incomplete (1 steps)
+
+==============================================================================

@@ -1,0 +1,26 @@
+OpenSSL runtime: OpenSSL 3.6.3 9 Jun 2026
+Question: does a per-CertificateEntry extension reach application code
+          BEFORE the certificate chain is validated?
+
+--- RUN B (CONTROL): client trusts the CA -- handshake must SUCCEED ---
+  [1] SERVER: attached pq_cert_available{algorithm_validity_period=0} to CertificateEntry[0]
+  [2] CLIENT: pq_cert_available parse callback FIRED on CertificateEntry[0], algorithm_validity_period=0  <-- 3.6-2 MUST-clear executes here
+  [3] CLIENT: chain validation ENTERED (X509_verify_cert); leaf sig_alg=id-ml-dsa-65 key=ML-DSA-65
+  [4] CLIENT: chain validation RESULT = PASS
+  RESULT: client handshake COMPLETED
+  EVIDENCE: negotiated protocol = TLSv1.3
+
+--- RUN A (ATTACK): empty trust store -- chain validation must FAIL ---
+  [1] SERVER: attached pq_cert_available{algorithm_validity_period=0} to CertificateEntry[0]
+  [2] CLIENT: pq_cert_available parse callback FIRED on CertificateEntry[0], algorithm_validity_period=0  <-- 3.6-2 MUST-clear executes here
+  [3] CLIENT: chain validation ENTERED (X509_verify_cert); leaf sig_alg=id-ml-dsa-65 key=ML-DSA-65
+  [4] CLIENT: chain validation RESULT = FAIL -- unable to get local issuer certificate
+  [5] CLIENT: handshake ABORTED (SSL_get_error=1)
+  RESULT: client handshake FAILED
+  EVIDENCE: negotiated protocol = TLSv1.3
+
+=======================================================================
+ Control completed and attack failed, as required. Read the event
+ ordering in RUN A above: the extension callback number vs. the chain
+ validation number is the answer.
+=======================================================================

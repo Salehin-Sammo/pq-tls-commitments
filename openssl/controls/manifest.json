@@ -1,0 +1,13 @@
+{
+  "runtime": "OpenSSL 3.6.3",
+  "date": "2026-09-10",
+  "inputs": {
+    "experiments/testbed/exp1_resumption_bypass.sh": "dbbd128c039e14bbe8dd3b566522ef6489826adb88aa752a87e28d805b2c095c",
+    "experiments/testbed/exp2_ext_before_validation.c": "981b8208e6cb2852ae7e5b7bf3f33e8b058fa83d401775462027c526bef092f0",
+    "experiments/testbed/ca.crt": "275b14580cdbcdcc7ee357c50b355c22d784a90d75b74bb4b7a6b1074f00a07f",
+    "experiments/testbed/server.crt": "bf1b5f39b497d97d1d2796768b3e14120ba6225ae7da2ade3b02c66bc21c9f54"
+  },
+  "exp1_exit": 0,
+  "exp2_exit": 0,
+  "failed_server_control_exit": 1
+}

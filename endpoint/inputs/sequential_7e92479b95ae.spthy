@@ -1,0 +1,208 @@
+theory EndpointContinuity
+begin
+
+/*
+  Client-side continuity at a fixed endpoint, with no bound on sessions.
+  The local index is <port,transport tag>. Neither field is put on the wire.
+  EndpointDone observes the endpoint, mode, credential class and session key.
+  The server correspondence is by identity and key, without a server port claim.
+  This profile uses authenticated updates and checks policy at acceptance.
+  NO_CRQC selects the control with classical signing keys kept secret.
+*/
+
+builtins: signing, asymmetric-encryption, hashing
+functions: mac/2
+
+rule Anchor_Setup:
+  [ Fr(~kaC), Fr(~kaP) ]
+  -->
+  [ !Anchor($A, 'classical', ~kaC), !Anchor($A, 'pq', ~kaP)
+  , !Trusted($A, 'classical', pk(~kaC)), !Trusted($A, 'pq', pk(~kaP))
+  , Out(pk(~kaC)), Out(pk(~kaP)) ]
+
+rule Server_Keys:
+  [ Fr(~kc), Fr(~kp), !Anchor($A, 'classical', ~kaC), !Anchor($A, 'pq', ~kaP) ]
+  -->
+  [ !LtkC($S, ~kc), !LtkP($S, ~kp)
+  , !CertC($S, $A, pk(~kc), sign(<'tbs', $S, pk(~kc), 'classical'>, ~kaC))
+  , !CertP($S, $A, pk(~kp), sign(<'tbs', $S, pk(~kp), 'pq'>, ~kaP))
+  , Out(pk(~kc)), Out(pk(~kp)) ]
+
+#ifdef not NO_CRQC
+rule CRQC_Break_Classical:
+  [ !LtkC($S, ~kc) ] --[ CRQCBreak($S) ]-> [ Out(~kc) ]
+
+rule CRQC_Break_Anchor:
+  [ !Anchor($A, 'classical', ~kaC) ] --> [ Out(~kaC) ]
+#endif
+
+// ---------------------------------------------------------------- honest server, full handshake
+rule Server_PQ_Commit:
+  let ct = aenc(~ss, epk)
+      tr = <n, epk, ct, $S, $A, 'pq', pkee, csig, 'nonzero'>
+      key = h(<~ss, tr>)
+  in
+  [ In(<'CH', n, epk>), Fr(~ss), !LtkP($S, ~kp), !CertP($S, $A, pkee, csig) ]
+  --[ServerSent($S, n, 'pq', 'nonzero'), SDone($S, key), ServerFinished($S,n,'pq',mac(key,tr))]->
+  [ Out(<'CERT', $S, $A, 'pq', pkee, csig, 'nonzero', ct>)
+  , Out(<'CV', $S, n, sign(<'CV', tr>, ~kp)>)
+  , Out(<'FIN', n, mac(key, tr)>)
+  , !SPsk($S, h(<'res', key>)) ]
+
+rule Server_PQ_Withdraw:
+  let ct = aenc(~ss, epk)
+      tr = <n, epk, ct, $S, $A, 'pq', pkee, csig, 'zero'>
+      key = h(<~ss, tr>)
+  in
+  [ In(<'CH', n, epk>), Fr(~ss), !LtkP($S, ~kp), !CertP($S, $A, pkee, csig) ]
+  --[ServerSent($S, n, 'pq', 'zero'), SDone($S, key), ServerFinished($S,n,'pq',mac(key,tr))]->
+  [ Out(<'CERT', $S, $A, 'pq', pkee, csig, 'zero', ct>)
+  , Out(<'CV', $S, n, sign(<'CV', tr>, ~kp)>)
+  , Out(<'FIN', n, mac(key, tr)>)
+  , !SPsk($S, h(<'res', key>)) ]
+
+rule Server_Classical:
+  let ct = aenc(~ss, epk)
+      tr = <n, epk, ct, $S, $A, 'classical', pkee, csig, 'none'>
+      key = h(<~ss, tr>)
+  in
+  [ In(<'CH', n, epk>), Fr(~ss), !LtkC($S, ~kc), !CertC($S, $A, pkee, csig) ]
+  --[ServerSent($S, n, 'classical', 'none'), SDone($S, key), ServerFinished($S,n,'classical',mac(key,tr))]->
+  [ Out(<'CERT', $S, $A, 'classical', pkee, csig, 'none', ct>)
+  , Out(<'CV', $S, n, sign(<'CV', tr>, ~kc)>)
+  , Out(<'FIN', n, mac(key, tr)>)
+  , !SPsk($S, h(<'res', key>)) ]
+
+// ---------------------------------------------------------------- client, full handshake
+rule C_Hello:
+  [ Fr(~n), Fr(~x) ]
+  --[ SentCH($C, $S, <$P,$T>, ~n) ]->
+  [ Out(<'CH', ~n, pk(~x)>), St_WaitCert($C, $S, <$P,$T>, ~n, ~x) ]
+
+rule C_RecvCert_Classical:
+  [ St_WaitCert($C, $S, <$P,$T>, ~n, ~x), In(<'CERT', $S, A, 'classical', pkee, csig, cm, ct>), !Trusted(A, 'classical', pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, 'classical'>, pka), true) ]->
+  [ St_WaitCV($C, $S, <$P,$T>, ~n, ~x, 'classical', A, pkee, csig, cm, ct) ]
+
+rule C_RecvCert_PQ:
+  [ St_WaitCert($C, $S, <$P,$T>, ~n, ~x), In(<'CERT', $S, A, 'pq', pkee, csig, cm, ct>), !Trusted(A, 'pq', pka) ]
+  --[ Eq(verify(csig, <'tbs', $S, pkee, 'pq'>, pka), true) ]->
+  [ St_WaitCV($C, $S, <$P,$T>, ~n, ~x, 'pq', A, pkee, csig, cm, ct) ]
+
+rule C_CV:
+  let tr = <~n, pk(~x), ct, $S, A, cls, pkee, csig, cm> in
+  [ St_WaitCV($C, $S, <$P,$T>, ~n, ~x, cls, A, pkee, csig, cm, ct), In(<'CV', $S, ~n, sig>) ]
+  --[ Eq(verify(sig, <'CV', tr>, pkee), true) ]->
+  [ St_WaitFin($C, $S, <$P,$T>, ~n, cls, cm, h(<adec(ct, ~x), tr>), tr) ]
+
+rule C_Fin_PQ_Commit:
+  [ St_WaitFin($C, $S, <$P,$T>, ~n, 'pq', 'nonzero', key, tr), In(<'FIN', ~n, mac(key, tr)>) ]
+  --[Accepted($C, $S, 'pq'), EndpointDone($C, $S, <$P,$T>, 'full', 'pq', key),
+    Done($C, $S, key), PQKey($C, $S, key), Caches($C, $S, <$P,$T>, ~n), FullFinished($C,$S,<$P,$T>,~n,'pq','nonzero',key,mac(key,tr))]->
+  [ !Ticket($C, $S, <$P,$T>, 'pq', h(<'res', key>)) ]
+
+rule C_Fin_PQ_Withdraw:
+  [ St_WaitFin($C, $S, <$P,$T>, ~n, 'pq', 'zero', key, tr), In(<'FIN', ~n, mac(key, tr)>) ]
+  --[Accepted($C, $S, 'pq'), EndpointDone($C, $S, <$P,$T>, 'full', 'pq', key),
+    Done($C, $S, key), PQKey($C, $S, key), ClearedOn($C, $S, <$P,$T>, ~n), FullFinished($C,$S,<$P,$T>,~n,'pq','zero',key,mac(key,tr))]->
+  [ !Ticket($C, $S, <$P,$T>, 'pq', h(<'res', key>)) ]
+
+rule C_Fin_Classical:
+  [ St_WaitFin($C, $S, <$P,$T>, ~n, 'classical', cm, key, tr), In(<'FIN', ~n, mac(key, tr)>) ]
+  --[Accepted($C, $S, 'classical'), EndpointDone($C, $S, <$P,$T>, 'full', 'classical', key),
+    Done($C, $S, key), ReadNoCommit($C, $S, <$P,$T>), FullFinished($C,$S,<$P,$T>,~n,'classical',cm,key,mac(key,tr))]->
+  [ !Ticket($C, $S, <$P,$T>, 'classical', h(<'res', key>)) ]
+
+// ---------------------------------------------------------------- resumption
+rule C_Res_Hello:
+  [ !Ticket($C, $S, <$P,$T>, cls, psk), Fr(~n) ]
+  -->
+  [ Out(<'CHR', ~n, mac(psk, <'binder', ~n>)>), St_Res($C, $S, <$P,$T>, cls, psk, ~n) ]
+
+rule S_Res:
+  [ In(<'CHR', n, mac(psk, <'binder', n>)>), !SPsk($S, psk), Fr(~ns) ]
+  --[ SDone($S, h(<'rk', psk, n, ~ns>)) ]->
+  [ Out(<'SHR', n, ~ns, mac(psk, <'sfin', n, ~ns>)>) ]
+
+rule C_Res_Fin_PQ:
+  [ St_Res($C, $S, <$P,$T>, 'pq', psk, ~n), In(<'SHR', ~n, ns, mac(psk, <'sfin', ~n, ns>)>) ]
+  --[ Accepted($C, $S, 'pq'), Resumed($C, $S, 'pq'), EndpointDone($C, $S, <$P,$T>, 'resumed', 'pq', h(<'rk', psk, ~n, ns>)),
+    Done($C, $S, h(<'rk', psk, ~n, ns>)) ]->
+  [ ]
+
+rule C_Res_Fin_Classical:
+  [ St_Res($C, $S, <$P,$T>, 'classical', psk, ~n), In(<'SHR', ~n, ns, mac(psk, <'sfin', ~n, ns>)>) ]
+  --[ Accepted($C, $S, 'classical'), Resumed($C, $S, 'classical'), EndpointDone($C, $S, <$P,$T>, 'resumed', 'classical', h(<'rk', psk, ~n, ns>)),
+    Done($C, $S, h(<'rk', psk, ~n, ns>))
+    , ReadNoCommit($C, $S, <$P,$T>) ]->
+  [ ]
+
+restriction equality:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+// An empty lookup is a statement about this client, identity and local endpoint pair.
+restriction cache_lookup_none:
+  "All C S P #k. ReadNoCommit(C,S,P) @ k ==>
+     (All n #i. Caches(C,S,P,n) @ i & i < k ==> (Ex m #j. ClearedOn(C,S,P,m) @ j & i < j & j < k))"
+
+lemma clear_is_genuine [reuse]:
+  "All C S P m #c. ClearedOn(C,S,P,m) @ c ==> (Ex #j. ServerSent(S, m, 'pq', 'zero') @ j & j < c)"
+
+lemma commitment_is_genuine [reuse]:
+  "All C S P n #i. Caches(C,S,P,n) @ i ==> (Ex #j. ServerSent(S, n, 'pq', 'nonzero') @ j & j < i)"
+
+lemma pq_key_agreement:
+  "All C S key #t. PQKey(C,S,key) @ t ==> (Ex #j. SDone(S, key) @ j & j < t)"
+
+lemma pq_key_secret:
+  "All C S key #t #j. PQKey(C,S,key) @ t & K(key) @ j ==> F"
+
+lemma pq_psk_secret:
+  "All C S key #t #j. PQKey(C,S,key) @ t & K(h(<'res', key>)) @ j ==> F"
+
+lemma pq_resumed_agreement:
+  "All C S key #t. Resumed(C,S,'pq') @ t & Done(C,S,key) @ t ==> (Ex #j. SDone(S, key) @ j & j < t)"
+
+// In both modes, a classical acceptance must follow a matching authenticated
+// local clear for every earlier write at this exact client and endpoint.
+lemma endpoint_binding:
+  all-traces
+  "All C S E n mode key #i #k.
+    (Caches(C,S,E,n) @ i
+     & EndpointDone(C,S,E,mode,'classical',key) @ k & i < k)
+    ==> (Ex m #c #j.
+          ClearedOn(C,S,E,m) @ c & i < c & c < k
+          & ServerSent(S,m,'pq','zero') @ j & j < c)"
+
+// Agreement with a response from the named server, while the entry applies.
+lemma endpoint_agreement:
+  all-traces
+  "All C S E n mode cls key #i #k.
+    (Caches(C,S,E,n) @ i
+     & EndpointDone(C,S,E,mode,cls,key) @ k & i < k)
+    ==> (Ex #j. SDone(S,key) @ j & j < k)
+       | (Ex m #c #j.
+          ClearedOn(C,S,E,m) @ c & i < c & c < k
+          & ServerSent(S,m,'pq','zero') @ j & j < c)"
+
+// No accepted client session is left outside the observation.
+lemma endpoint_coverage:
+  all-traces
+  "All C S key #i. Done(C,S,key) @ i ==>
+     (Ex E mode cls. EndpointDone(C,S,E,mode,cls,key) @ i
+         & Accepted(C,S,cls) @ i)"
+
+// Reachability of positive decisions during an active commitment.
+lemma active_full:
+  exists-trace
+  "Ex C S E n key #i #k.
+     Caches(C,S,E,n) @ i & EndpointDone(C,S,E,'full','pq',key) @ k
+     & i < k & not (Ex m #c. ClearedOn(C,S,E,m) @ c & i < c & c < k)"
+
+lemma active_resume:
+  exists-trace
+  "Ex C S E n key #i #k.
+     Caches(C,S,E,n) @ i & EndpointDone(C,S,E,'resumed','pq',key) @ k
+     & i < k & not (Ex m #c. ClearedOn(C,S,E,m) @ c & i < c & c < k)"
+
+end

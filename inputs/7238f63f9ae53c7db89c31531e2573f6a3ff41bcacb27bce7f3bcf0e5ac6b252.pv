@@ -1,0 +1,111 @@
+(* ============================================================================
+   MTC trusted-subtree acceptance under a CRQC adversary.  v2.
+
+   v1 FAILED ITS CONTROL and the failure is recorded in FINDINGS.md. It modelled
+   the inclusion proof as a public constructor with
+     checkproof(mkproof(a,r), a, r) = true
+   which holds for ANY a and r, so an adversary could mint a valid-looking proof
+   for any assertion against any root. That is not collision resistance, it is
+   no binding at all, and it falsified the queries for a reason that had nothing
+   to do with the mechanism.
+
+   v2 follows Cheval, Moreira and Ryan (IEEE EuroS&P 2023): put the data
+   structure behind an INTERFACE and name the assumption, instead of trying to
+   model the hash. Membership is a private table written only by the CA. The
+   assumption being made is exactly their P2/P3, correctness of the proof of
+   presence:
+
+     ASSUMPTION (named, and the thing to discharge separately):
+       a valid inclusion proof against root r implies the assertion really is
+       in the batch whose root is r.
+
+   Stating it this way means the security of the model has to come from
+   somewhere an adversary can actually attack, which here is the cosigner
+   signature gating 7.4 predistribution. That is the composition question.
+   ========================================================================== *)
+
+free net: channel.
+
+type cls.
+const classical, pq: cls.
+
+type sskey.
+type spkey.
+fun spk(sskey): spkey.
+fun sign(bitstring, sskey): bitstring.
+reduc forall m: bitstring, k: sskey; checksign(sign(m, k), spk(k)) = m.
+
+fun treeroot(bitstring): bitstring.
+fun assertion(bitstring, spkey, cls): bitstring [data].
+
+(* THE INTERFACE. Only the CA inserts. A client "verifying an inclusion proof"
+   is modelled as consulting this table. The adversary cannot write to it, which
+   IS the named assumption above.                                             *)
+table batch(bitstring, bitstring).
+
+event CAIssued(bitstring, bitstring).
+event SubtreeTrusted(bitstring).
+event AcceptedSubtreePath(bitstring).
+event AcceptedCosignedPath(bitstring).
+event CRQCBroke(spkey).
+
+(* --------------------------------- queries -------------------------------- *)
+query a: bitstring, r: bitstring;
+  event(AcceptedSubtreePath(a)) ==> event(CAIssued(a, r)).
+query a: bitstring, r: bitstring;
+  event(AcceptedCosignedPath(a)) ==> event(CAIssued(a, r)).
+query a: bitstring; event(AcceptedSubtreePath(a)).
+query a: bitstring; event(AcceptedCosignedPath(a)).
+
+(* -------------------------------- processes ------------------------------- *)
+
+(* CA issues a batch and cosigns its head. The adversary may ask for issuance
+   of anything: that is realistic, and it is why CAIssued is the right
+   antecedent rather than a secrecy assumption.                               *)
+let CA(cosign_sk: sskey) =
+  in(net, (id: bitstring, pk: spkey, c: cls));
+  let a = assertion(id, pk, c) in
+  let r = treeroot(a) in
+  event CAIssued(a, r);
+  insert batch(a, r);
+  out(net, (a, r, sign(r, cosign_sk))).
+
+(* 7.4: a subtree becomes trusted ONLY after cosigner assurance over it.
+   This is the step the Tamarin model granted for free.                       *)
+let Predistribute(cosign_pk: spkey) =
+  in(net, (r: bitstring, sig: bitstring));
+  if checksign(sig, cosign_pk) = r then
+  event SubtreeTrusted(r);
+  out(net, (r, sig)).
+
+(* 7.2 step 11: trusted-subtree path. No signature check HERE. The gate was
+   7.4, upstream. Membership is the interface lookup.                         *)
+let ClientSubtreePath(cosign_pk: spkey) =
+  in(net, (r: bitstring, sig: bitstring));
+  if checksign(sig, cosign_pk) = r then
+  in(net, a: bitstring);
+  get batch(=a, =r) in
+  event AcceptedSubtreePath(a).
+
+(* cosigned path: signature checked at acceptance time *)
+let ClientCosignedPath(cosign_pk: spkey) =
+  in(net, (a: bitstring, r: bitstring, sig: bitstring));
+  if checksign(sig, cosign_pk) = r then
+  get batch(=a, =r) in
+  event AcceptedCosignedPath(a).
+
+let CRQC(k: sskey, c: cls) =
+  if c = classical then
+  event CRQCBroke(spk(k));
+  out(net, k).
+
+process
+  new cosign_sk: sskey;
+  out(net, spk(cosign_sk));
+  (
+      !CA(cosign_sk)
+    | !Predistribute(spk(cosign_sk))
+    | !ClientSubtreePath(spk(cosign_sk))
+    | !ClientCosignedPath(spk(cosign_sk))
+    | CRQC(cosign_sk, classical)
+  )

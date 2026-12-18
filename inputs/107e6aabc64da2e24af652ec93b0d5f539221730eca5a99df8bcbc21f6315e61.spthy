@@ -1,0 +1,115 @@
+theory EndpointScope
+begin
+builtins: signing
+// One authenticated PQ installation at server:443/TLS, then one connection.
+// Actual cache keys are compared. Authentication is a pinned-server-key
+// interface, not a complete TLS handshake. Transport metadata is local and is
+// deliberately NOT added to the signed transcript. No expiry or concurrency.
+rule Setup:
+ [ Fr(~pq), Fr(~cl) ] --[ SetupOnce() ]->
+ [ !Key('server','pq',~pq), !Key('server','classical',~cl)
+ , !Trust('server','pq',pk(~pq)), !Trust('server','classical',pk(~cl))
+ , Out(<pk(~pq),pk(~cl)>), Initial('client','server')
+ , !Endpoint('server','443','tls'), !Endpoint('server','8443','tls')
+ , !Endpoint('server','443','dtls')
+ , !Allow('pq','pq'), !Allow('none','pq'), !Allow('none','classical') ]
+restriction setup_once:
+ "All #i #j. SetupOnce() @ i & SetupOnce() @ j ==> #i = #j"
+restriction equality:
+ "All x y #i. Eq(x,y) @ i ==> x = y"
+restriction inequality:
+ "All x y #i. Neq(x,y) @ i ==> not (x = y)"
+#ifdef IDENTITY_SCOPE
+rule Policy:
+ [ ] --> [ !Policy('identity') ]
+#else
+rule Policy:
+ [ ] --> [ !Policy('endpoint') ]
+#endif
+#ifdef SKIP_ENFORCEMENT
+rule SkipEnforcement:
+ [ ] --> [ !Allow('pq','classical') ]
+#endif
+
+rule InitialHello:
+ [ Initial(C,S), Fr(~n) ] --[ InitialStarted(C,S,~n) ]->
+ [ InstallWait(C,S,'443','tls',~n), Out(<'install',S,~n>) ]
+rule ServerCommit:
+ [ In(<'install',S,n>), !Key(S,'pq',sk) ]
+ --[ CommitSent(S,n) ]->
+ [ Out(<'commit',S,n,sign(<'cv',S,n,'pq','nonzero'>,sk)>) ]
+rule AuthenticateCommit:
+ [ InstallWait(C,S,p,t,~n), In(<'commit',S,~n,sig>), !Trust(S,'pq',pk) ]
+ --[ Eq(verify(sig,<'cv',S,~n,'pq','nonzero'>,pk),true), CommitChecked(C,S,p,t,~n) ]->
+ [ InstallReady(C,S,p,t) ]
+rule StoreEndpoint:
+ [ InstallReady(C,S,p,t), !Policy('endpoint') ]
+ --[ Installed(C,S,p,t,<S,p,t>) ]->
+ [ Stored(C,<S,p,t>), ReconnectReady(C,S) ]
+rule StoreIdentity:
+ [ InstallReady(C,S,p,t), !Policy('identity') ]
+ --[ Installed(C,S,p,t,S) ]->
+ [ Stored(C,S), ReconnectReady(C,S) ]
+
+rule Reconnect:
+ [ ReconnectReady(C,S), !Endpoint(S,p,t), Fr(~n) ]
+ --[ Connected(C,S,p,t,~n) ]->
+ [ NeedKey(C,S,p,t,~n), Out(<'hello',S,~n>) ]
+rule QueryEndpoint:
+ [ NeedKey(C,S,p,t,~n), !Policy('endpoint') ] -->
+ [ NeedLookup(C,S,p,t,~n,<S,p,t>) ]
+rule QueryIdentity:
+ [ NeedKey(C,S,p,t,~n), !Policy('identity') ] -->
+ [ NeedLookup(C,S,p,t,~n,S) ]
+rule LookupHit:
+ [ Stored(C,key), NeedLookup(C,S,p,t,~n,key) ]
+ --[ Lookup(C,S,p,t,~n,key,key,'hit') ]->
+ [ Waiting(C,S,p,t,~n,'pq',key,key) ]
+rule LookupMiss:
+ [ Stored(C,stored), NeedLookup(C,S,p,t,~n,queried) ]
+ --[ Neq(stored,queried), Lookup(C,S,p,t,~n,stored,queried,'miss') ]->
+ [ Waiting(C,S,p,t,~n,'none',stored,queried) ]
+rule ServerResponse:
+ [ In(<'hello',S,n>), !Key(S,cls,sk) ]
+ --[ Responded(S,n,cls) ]->
+ [ Out(<'response',S,n,cls,sign(<'cv',S,n,cls,'none'>,sk)>) ]
+rule Accept:
+ [ Waiting(C,S,p,t,~n,required,stored,queried)
+ , In(<'response',S,~n,cls,sig>), !Trust(S,cls,pk), !Allow(required,cls) ]
+ --[ Eq(verify(sig,<'cv',S,~n,cls,'none'>,pk),true)
+ , Accepted(C,S,p,t,~n,cls,stored,queried) ]-> [ ]
+
+lemma matched_cache_requires_pq:
+ all-traces
+ "All C S p t n cls key #i.
+ Accepted(C,S,p,t,n,cls,key,key) @ i ==> cls = 'pq'"
+lemma identity_wide_requires_pq:
+ all-traces
+ "All C S p0 t0 stored p t n cls queried #i #j.
+ Installed(C,S,p0,t0,stored) @ i & Accepted(C,S,p,t,n,cls,stored,queried) @ j & i < j
+ ==> cls = 'pq'"
+lemma same_endpoint_classical:
+ exists-trace
+ "Ex C S n stored queried #i.
+ Accepted(C,S,'443','tls',n,'classical',stored,queried) @ i"
+lemma alternate_port_classical:
+ exists-trace
+ "Ex C S n stored queried #i.
+ Accepted(C,S,'8443','tls',n,'classical',stored,queried) @ i"
+lemma alternate_transport_classical:
+ exists-trace
+ "Ex C S n stored queried #i.
+ Accepted(C,S,'443','dtls',n,'classical',stored,queried) @ i"
+lemma same_endpoint_pq:
+ exists-trace
+ "Ex C S n stored queried #i.
+ Accepted(C,S,'443','tls',n,'pq',stored,queried) @ i"
+lemma alternate_port_pq:
+ exists-trace
+ "Ex C S n stored queried #i.
+ Accepted(C,S,'8443','tls',n,'pq',stored,queried) @ i"
+lemma concrete_port_miss:
+ exists-trace
+ "Ex C S n #i.
+ Lookup(C,S,'8443','tls',n,<S,'443','tls'>,<S,'8443','tls'>,'miss') @ i"
+end

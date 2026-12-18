@@ -1,0 +1,319 @@
+// Source tai_v2.spthy SHA256 8ce9f8f390075bae8db9052f5f558d3d64283c2c9ab500a7e3b4fc39358bad04
+theory TAINegotiation
+begin
+
+/*
+  TRUST ANCHOR IDS (draft-ietf-tls-trust-anchor-ids-04) — standalone theory.
+
+  Split out of family_pq_negotiation.spthy for the same reason as the MTC theory.
+
+  Per-handshake mechanism: no durable cross-connection state. The client advertises trust
+  anchor IDs; the server picks a matching path or falls back (§4.2); on failure the client
+  reads the server's EncryptedExtensions list and reconnects advertising the one anchor it
+  selected (§4.3). That list is encrypted but NOT authenticated at the point of consumption
+  — on the failure path CertificateVerify and Finished never arrive — so it is modelled as
+  In(), fully adversary-controlled. The one constraint the draft imposes is that the client
+  acts only on "a trust anchor ID that it trusts" (the !Trusted premise).
+
+  Prove one lemma at a time:  python3 run_per_lemma.py tai_v2.spthy
+*/
+
+builtins: signing, hashing
+
+// ============================================================================
+// COMMON CORE — shared by all three mechanisms
+// ============================================================================
+
+// ---- connection sequencing (R2) -------------------------------------------
+rule Setup_Sequence:
+  [ ] --[ SetupSeq() ]-> [ !Next('1','2'), !Next('2','3') ]
+
+restriction setup_once:
+  "All #i #j. SetupSeq() @ i & SetupSeq() @ j ==> #i = #j"
+
+// ---- trust anchors --------------------------------------------------------
+// A trust anchor is a signing key with a strength class. For Merkle Tree Certificates the
+// "anchor" is the CA cosigner key (§5.3/§7.3); for the other two it is an X.509 trust anchor.
+
+rule Anchor_PQ:
+  [ Fr(~ka) ]
+  --[ AnchorUp($A, 'pq'), AnchorKey($A, 'pq', ~ka) ]->
+  [ !Anchor($A, 'pq', ~ka), !AnchorPk($A, 'pq', pk(~ka)), Out(pk(~ka)) ]
+
+rule Anchor_Classical:
+  [ Fr(~ka) ]
+  --[ AnchorUp($A, 'classical'), AnchorKey($A, 'classical', ~ka) ]->
+  [ !Anchor($A, 'classical', ~ka), !AnchorPk($A, 'classical', pk(~ka)), Out(pk(~ka)) ]
+
+restriction one_class_per_anchor:
+  "All A c1 c2 #i #j. AnchorUp(A,c1) @ i & AnchorUp(A,c2) @ j ==> #i = #j"
+
+
+// ---- the undisclosed CRQC -------------------------------------------------
+// Every classical private key becomes adversary knowledge. No post-quantum key ever does.
+
+rule CRQC_Break_Anchor:
+  [ !Anchor($A, 'classical', ~ka) ]
+  --[ CRQC($A) ]->
+  [ Out(~ka) ]
+
+rule CRQC_Break_EndEntity:
+  [ !CredKey($S, $A, 'classical', ~ske) ]
+  --[ CRQC($S) ]->
+  [ Out(~ske) ]
+
+// ---- server credentials ---------------------------------------------------
+// Certificates are public objects: they are Out()' d at issuance, so the adversary may replay
+// any of them. This matters — one of the attacks below is exactly such a replay.
+
+rule Provision_Credential:
+  [ Fr(~ske), !Anchor($A, cls, ~ka) ]
+  --[ Provisioned($S, $A, cls), EEKey($S, $A, cls, ~ske) ]->
+  [ !CredKey($S, $A, cls, ~ske)
+  , !Cred($S, $A, cls, <'tbs', $S, pk(~ske), $A, cls>, sign(<'tbs', $S, pk(~ske), $A, cls>, ~ka))
+  , Out(<pk(~ske), <'tbs', $S, pk(~ske), $A, cls>, sign(<'tbs', $S, pk(~ske), $A, cls>, ~ka)>) ]
+
+restriction provision_once:
+  "All S A c1 c2 #i #j. Provisioned(S,A,c1) @ i & Provisioned(S,A,c2) @ j ==> #i = #j"
+
+// ---- client trust configuration -------------------------------------------
+rule Client_Trust:
+  [ !AnchorPk($A, cls, pka) ]
+  --[ Trusts($C, $A, cls) ]->
+  [ !Trusted($C, $A, cls, pka) ]
+
+restriction equality:
+  "All x y #i. Eq(x, y) @ i ==> x = y"
+
+// ---- client session sequencing --------------------------------------------
+restriction client_init_once:
+  "All C S #i #j. ClientInit(C,S) @ i & ClientInit(C,S) @ j ==> #i = #j"
+
+
+// ============================================================================
+
+
+
+
+
+
+// ============================================================================
+
+
+// ============================================================================
+// ============================================================================
+// draft-ietf-tls-trust-anchor-ids-04
+//
+// Per-handshake. The client advertises trust anchor IDs in the ClientHello; the server picks
+// a matching path, or (§4.2) "MAY ... choose among fallback certification paths without
+// considering trust_anchors". On failure the client reads the server's EncryptedExtensions
+// list and reconnects advertising exactly the one anchor it selected (§4.3).
+//
+// The EncryptedExtensions list is encrypted but NOT authenticated at the point of consumption:
+// on the failure path CertificateVerify and Finished never arrive. It is therefore modelled as
+// In() — fully adversary-controlled. The single constraint the draft imposes is that the
+// client acts only on "a trust anchor ID that it trusts", modelled as the !Trusted premise.
+// The retry is bounded to one attempt by !Next consuming the connection slot.
+
+rule Client_Init_TAI:
+  [ ] --[ ClientInit($C, $S) ]-> [ St_Ready($C,$S,'1') ]
+
+rule Server_Respond_TAI:
+  [ In(<'CH', n, adv>), !Cred($S,$A,cls,tbs,csig), !CredKey($S,$A,cls,~ske) ]
+  --[ ServerSelects($S, adv, $A, cls), ServerRan($S, n, $A, cls), CredentialSent($S,n,adv,$A,cls,tbs,'x509',pk(~ske)) ]->
+  [ Out(<'CERT', tbs, csig>)
+  , Out(<'CV', sign(<'CV', $S, n, adv, $A, cls, tbs, 'x509'>, ~ske)>)
+  , Out(<'EE', $A>) ]
+
+rule Client_Hello_TAI:
+  [ St_Ready($C,$S,k), Fr(~n), !Trusted($C,$A,cls,pka) ]
+  --[ Advertises($C,$S,k,$A) ]->
+  [ Out(<'CH', ~n, $A>), St_Wait($C,$S,k,~n,$A) ]
+
+rule Client_Hello_Empty_TAI:
+  [ St_Ready($C,$S,k), Fr(~n) ]
+  --[ Advertises($C,$S,k,'empty') ]->
+  [ Out(<'CH', ~n, 'empty'>), St_Wait($C,$S,k,~n,'empty') ]
+
+rule TAI_Cert:
+  [ St_Wait($C,$S,k,~n,adv)
+  , In(<'CERT', <'tbs',$S,pkee,A,cls>, csig>)
+  , !Trusted($C, A, cls, pka) ]
+  --[ Eq(verify(csig, <'tbs',$S,pkee,A,cls>, pka), true), GotCert($C,$S,A,cls) ]->
+  [ St_Verify($C,$S,k,~n,adv,A,cls,pkee,<'tbs',$S,pkee,A,cls>,'x509','x509') ]
+
+rule TAI_CV:
+  [ St_Verify($C,$S,k,~n,adv,A,cls,pkee,tbs,fam,mode), In(<'CV', sig>), !Next(k,k2) ]
+  --[ Eq(verify(sig, <'CV',$S,~n,adv,A,cls,tbs,fam>, pkee), true)
+    , Completed($C,$S), Accepted($C,$S,A,cls,mode), AcceptedN($C,$S,~n,A,cls), CredentialAccepted($C,$S,~n,adv,A,cls,tbs,fam,pkee) ]->
+  [ St_Ready($C,$S,k2) ]
+
+rule TAI_Retry:
+  [ St_Wait($C,$S,k,~n,adv), In(<'EE', A2>), !Trusted($C,A2,cls2,pk2), !Next(k,k2), Fr(~n2) ]
+  --[ Retried($C,$S,adv,A2), Advertises($C,$S,k2,A2) ]->
+  [ Out(<'CH', ~n2, A2>), St_Wait($C,$S,k2,~n2,A2) ]
+
+
+
+// ============================================================================
+// CONTROL LEMMAS — every verification below is paired with a reachability check, because a
+// lemma that holds because its interesting rules are unreachable is worthless.
+// ============================================================================
+
+lemma control_pq_handshake_reachable:
+  exists-trace
+  "Ex C S A mode #k. Accepted(C,S,A,'pq',mode) @ k"
+
+lemma control_crqc_enables_classical:
+  exists-trace
+  "Ex C S A mode #i #k. CRQC(A) @ i & Accepted(C,S,A,'classical',mode) @ k & i < k"
+
+// ============================================================================
+// HELPER LEMMAS [reuse] — proved once, then available to every lemma below
+// ============================================================================
+// Without these, each authenticity proof re-derives from scratch that the adversary cannot
+// produce a post-quantum signature, exploring the whole message space to do so. That is what
+// made pq_paths_are_authentic time out at 901 s. Stating key secrecy separately and marking it
+// [reuse] lets Tamarin discharge the forgery case by lookup instead of by search.
+//
+// These are the SECURITY ASSUMPTION of the whole family, made explicit: the CRQC takes every
+// classical private key and no post-quantum one. Note they are deliberately scoped to 'pq' --
+// the classical analogue is FALSE by construction (CRQC_Break_* publishes those keys), which is
+// the point of the mechanisms.
+
+lemma pq_anchor_key_secret [reuse]:
+  all-traces
+  "All A k #i. AnchorKey(A, 'pq', k) @ i ==> not (Ex #j. K(k) @ j)"
+
+lemma pq_ee_key_secret [reuse]:
+  all-traces
+  "All S A k #i. EEKey(S, A, 'pq', k) @ i ==> not (Ex #j. K(k) @ j)"
+
+// ============================================================================
+// FAMILY PROPERTY 1 — AUTHENTICITY OF POST-QUANTUM PATHS
+// ============================================================================
+// A certification path rooted at a post-quantum anchor that a client accepts is always one
+// the genuine server actually holds. The adversary has a CRQC and total network control; it
+// still cannot manufacture a PQ-rooted acceptance. This is what "the negotiation layer adds
+// no impersonation path of its own" means, and it is decided identically for all three
+// mechanisms.
+lemma pq_paths_are_authentic:
+  all-traces
+  "All C S A mode #k.
+     Accepted(C,S,A,'pq',mode) @ k ==> (Ex #j. Provisioned(S,A,'pq') @ j & j < k)"
+
+// ============================================================================
+// FAMILY PROPERTY 2 — ANCHOR CONFINEMENT
+// ============================================================================
+// A client never completes against an anchor outside its own configuration. For the
+// per-handshake mechanisms this is the formal content of "steering is confined to anchors the
+// client already trusts": the adversary supplies the EncryptedExtensions list and the DNS
+// hint, and still cannot widen the trust set.
+//
+// HONESTY NOTE: for the retry this holds because §4.3's "a trust anchor ID that it trusts" is
+// modelled as a premise, so the lemma partly restates the specification. Its value is that it
+// is decided over the WHOLE flow — including the fallback path, the second connection and, for
+// MTC, the signature-free trusted-subtree acceptance — and confirms that no other rule
+// reintroduces an unconfigured anchor. The non-vacuity control is
+// control_retry_steers_elsewhere below, which shows the retry really does change the client's
+// advertisement under adversary control.
+lemma anchor_confinement:
+  all-traces
+  "All C S A cls mode #k.
+     Accepted(C,S,A,cls,mode) @ k ==> (Ex #j. Trusts(C,A,cls) @ j & j < k)"
+
+// ============================================================================
+// FAMILY PROPERTY 3 — RELATIVE DOWNGRADE RESISTANCE
+// ============================================================================
+// A client completes a classically-authenticated handshake only if its own trust
+// configuration already admitted a classical anchor for that path. Negotiation cannot
+// manufacture a downgrade the client's configuration did not already permit.
+//
+// This is the strongest downgrade statement a PER-HANDSHAKE mechanism can support, and it is
+// deliberately RELATIVE. See FAMILY_RESULTS.md for what it does and does not rule out.
+lemma relative_downgrade_resistance:
+  all-traces
+  "All C S A mode #k.
+     Accepted(C,S,A,'classical',mode) @ k ==> (Ex #j. Trusts(C,A,'classical') @ j & j < k)"
+
+
+
+
+
+
+
+
+
+
+lemma control_retry_steers_elsewhere:
+  exists-trace
+  "Ex C S A1 A2 #k. Retried(C,S,A1,A2) @ k & not(A1 = A2)"
+
+// Steering the retry grants the adversary nothing it did not already have: whenever it can
+// steer a client onto a classical anchor, that anchor was already in the client's store, and
+// the adversary could have impersonated the server under it with no steering at all.
+lemma control_impersonation_without_steering:
+  exists-trace
+  "Ex C S A mode #i #k.
+     CRQC(A) @ i & Accepted(C,S,A,'classical',mode) @ k & i < k
+     & not(Ex B B2 #r. Retried(C,S,B,B2) @ r)"
+
+lemma boundary_no_cross_connection_protection:
+  exists-trace
+  "Ex C S A1 A2 m1 m2 #i #k.
+     Accepted(C,S,A1,'pq',m1) @ i & Accepted(C,S,A2,'classical',m2) @ k & i < k"
+
+
+/*
+  INJECTIVE AGREEMENT WITH A LIVE PEER (added 2026-08-22, round 18).
+  --------------------------------------------------------------------------------
+  Neither pq_paths_are_authentic nor any possession property says the party at the other
+  end of THIS handshake ran it. Accepted carries no nonce, so one server run could serve
+  unboundedly many completions and nothing in the theory would notice.
+
+  Server_Respond_TAI already signs a CertificateVerify over the client's fresh ~n, and
+  TAI_CV already verifies it. The mechanism was there; no lemma asked for it. These two
+  action facts and these two lemmas are the whole addition -- no premise, conclusion or
+  restriction is touched, and neither fact appears in any restriction, so rule
+  applicability is unchanged.
+
+  Scope: the !Next chain bounds sessions per (C,S) pair to three, but the bound is NOT
+  load-bearing: pop_probe/m8_chainCyclic.spthy makes the chain cyclic (unbounded sessions
+  per pair) and the lemma still verifies (538 steps). Controls that falsify it are in
+  pop_probe/ -- strip the CV check, unbind the nonce, leak the EE key, or scope to the
+  classical path under the CRQC.
+*/
+lemma pop_inj_agreement_pq:
+  all-traces
+  "All C S n A #k. AcceptedN(C,S,n,A,'pq') @ k ==>
+     ( (Ex #j. ServerRan(S,n,A,'pq') @ j & j < k)
+       & (All C2 A2 #k2. AcceptedN(C2,S,n,A2,'pq') @ k2 ==> #k2 = #k) )"
+
+lemma pop_noninj_agreement_pq:
+  all-traces
+  "All C S n A #k. AcceptedN(C,S,n,A,'pq') @ k ==>
+     (Ex #j. ServerRan(S,n,A,'pq') @ j & j < k)"
+
+lemma control_acceptedN_pq_reachable:
+  exists-trace
+  "Ex C S n A #k. AcceptedN(C,S,n,A,'pq') @ k"
+
+lemma control_serverran_pq_reachable:
+  exists-trace
+  "Ex S n A #j. ServerRan(S,n,A,'pq') @ j"
+
+// Exact-message agreement, conditional on this theory's PKI and session model.
+lemma credential_agreement_pq:
+  all-traces
+  "All C S n adv A tbs fam pkee #i.
+    CredentialAccepted(C,S,n,adv,A,'pq',tbs,fam,pkee) @ i ==>
+    ((Ex #j. CredentialSent(S,n,adv,A,'pq',tbs,fam,pkee) @ j & j < i)
+     & (All C2 S2 adv2 A2 cls2 tbs2 fam2 pkee2 #i2.
+        CredentialAccepted(C2,S2,n,adv2,A2,cls2,tbs2,fam2,pkee2) @ i2 ==> #i2 = #i))"
+
+lemma credential_acceptance_reachable:
+  exists-trace
+  "Ex C S n adv A tbs fam pkee #i.
+     CredentialAccepted(C,S,n,adv,A,'pq',tbs,fam,pkee) @ i"
+
+end

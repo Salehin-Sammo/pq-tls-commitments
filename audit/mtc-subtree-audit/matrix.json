@@ -1,0 +1,46 @@
+[
+  {
+    "rule": "MTC_Cert_Cosigned",
+    "guard": "Eq(verify(cosig\n               , <'subtree', CA\n                 , h(<'node', h(<'leaf', <'tbs',$S,pkee,CA,cls>>), sib>)>\n               , pkca), true)",
+    "lemma": "mtc_subtree_authentic_under_crqc",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "MTC_Cert_TrustedSubtree",
+    "guard": "Eq(h(<'node', h(<'leaf', <'tbs',$S,pkee,CA,cls>>), sib>), root)",
+    "lemma": "mtc_subtree_authentic_under_crqc",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "FALSIFIED",
+    "status": "KILLED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "MTC_Cert_X509",
+    "guard": "Eq(verify(csig, <'tbs',$S,pkee,A,cls>, pka), true)",
+    "lemma": "mtc_subtree_authentic_under_crqc",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "MTC_CV",
+    "guard": "Eq(verify(sig, <'CV',$S,~n,adv,A,cls,tbs,fam>, pkee), true)",
+    "lemma": "mtc_subtree_authentic_under_crqc",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  }
+]

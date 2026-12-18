@@ -1,0 +1,129 @@
+(* ============================================================================
+   MTC trusted-subtree acceptance under a CRQC adversary.
+
+   THE QUESTION. MTC 7.2 step 11 accepts a landmark-relative certificate on a
+   trusted-subtree hash match WITHOUT checking a signature at that step. But
+   7.4 requires the relying party to obtain cosigner assurance BEFORE a subtree
+   may be configured as trusted:
+
+     "Before configuring the subtrees as trusted, the relying party MUST obtain
+      assurance that each subtree is consistent with checkpoints observed by a
+      sufficient set of cosigners ... to meet its cosigner requirements."
+
+   So the signature check is RELOCATED to predistribution, not removed. If the
+   cosigner key is classical and the adversary holds a CRQC, does the
+   trusted-subtree path inherit the forgery it appears to avoid?
+
+   MODELLING NOTE, and it is the point of moving tools. In the Tamarin version
+   the tree was a term-algebra hash and the acceptance check was discharged by
+   syntactic unification: it moved the verdict without any adversary defeating
+   anything (../model/DIAGNOSTIC_MATRIX.md, correction of 2026-08-21). Here the
+   tree functions are PUBLIC, because in reality anyone can build a Merkle tree
+   over assertions of their choosing and compute inclusion proofs for it. What
+   an adversary cannot do is find a collision against a root fixed by someone
+   else, and that is exactly what the term algebra already gives us for free.
+   The security therefore has to come from somewhere an adversary must actually
+   attack: the cosigner signature gating predistribution.
+   ========================================================================== *)
+
+free net: channel.
+
+(* ---------- credential classes ---------- *)
+type cls.
+const classical, pq: cls.
+
+(* ---------- signatures ---------- *)
+type sskey.
+type spkey.
+fun spk(sskey): spkey.
+fun sign(bitstring, sskey): bitstring.
+reduc forall m: bitstring, k: sskey; checksign(sign(m, k), spk(k)) = m.
+
+(* ---------- the tree: PUBLIC, because building one is public computation ---- *)
+fun treeroot(bitstring): bitstring.
+fun mkproof(bitstring, bitstring): bitstring.
+reduc forall a: bitstring, r: bitstring; checkproof(mkproof(a, r), a, r) = true.
+
+(* ---------- assertions ---------- *)
+fun assertion(bitstring, spkey, cls): bitstring [data].
+
+(* ---------- events ---------- *)
+event CAIssued(bitstring, bitstring).    (* CA really put this assertion in this batch *)
+event SubtreeTrusted(bitstring).         (* client configured this root as trusted (7.4) *)
+event AcceptedSubtreePath(bitstring).    (* client accepted via 7.2 step 11 *)
+event AcceptedCosignedPath(bitstring).   (* client accepted via the cosigned path *)
+event CRQCBroke(spkey).                  (* adversary obtained a classical signing key *)
+
+(* ===========================================================================
+   QUERIES.  r appears only in the conclusion, so it is existentially quantified.
+   =========================================================================== *)
+
+(* Q1. Anything accepted on the TRUSTED-SUBTREE path was genuinely issued by the CA. *)
+query a: bitstring, r: bitstring;
+  event(AcceptedSubtreePath(a)) ==> event(CAIssued(a, r)).
+
+(* Q2. Same for the COSIGNED path. *)
+query a: bitstring, r: bitstring;
+  event(AcceptedCosignedPath(a)) ==> event(CAIssued(a, r)).
+
+(* Q3/Q4. Reachability controls. Without these, a proof of Q1 or Q2 could be
+          vacuous because the path is never exercised at all.                  *)
+query a: bitstring; event(AcceptedSubtreePath(a)).
+query a: bitstring; event(AcceptedCosignedPath(a)).
+
+(* ===========================================================================
+   PROCESSES
+   =========================================================================== *)
+
+(* --- CA: issues a one-assertion batch, publishes it, and cosigns the head --- *)
+let CA(cosign_sk: sskey) =
+  in(net, (id: bitstring, pk: spkey, c: cls));
+  let a = assertion(id, pk, c) in
+  let r = treeroot(a) in
+  event CAIssued(a, r);
+  out(net, (a, mkproof(a, r), r, sign(r, cosign_sk))).
+
+(* --- 7.4 predistribution: a subtree becomes trusted only after cosigner
+       assurance over it. THIS IS THE STEP THE TAMARIN MODEL GRANTED FOR FREE. *)
+let Predistribute(cosign_pk: spkey) =
+  in(net, (r: bitstring, sig: bitstring));
+  if checksign(sig, cosign_pk) = r then
+  event SubtreeTrusted(r);
+  out(net, (r, sig)).
+
+(* --- client, 7.2 step 11: trusted-subtree path. No signature check HERE;
+       the gate was 7.4, upstream.                                            *)
+let ClientSubtreePath(cosign_pk: spkey) =
+  in(net, (r: bitstring, sig: bitstring));
+  if checksign(sig, cosign_pk) = r then     (* the 7.4 gate *)
+  in(net, (a: bitstring, p: bitstring));
+  if checkproof(p, a, r) = true then
+  event AcceptedSubtreePath(a).
+
+(* --- client, cosigned path: cosigner signature checked at acceptance time --- *)
+let ClientCosignedPath(cosign_pk: spkey) =
+  in(net, (a: bitstring, p: bitstring, r: bitstring, sig: bitstring));
+  if checksign(sig, cosign_pk) = r then
+  if checkproof(p, a, r) = true then
+  event AcceptedCosignedPath(a).
+
+(* --- the CRQC adversary: obtains any CLASSICAL signing key, never a PQ one --- *)
+let CRQC(k: sskey, c: cls) =
+  if c = classical then
+  event CRQCBroke(spk(k));
+  out(net, k).
+
+(* ===========================================================================
+   MAIN. The cosigner key is CLASSICAL, which is the migration-era premise the
+   whole mechanism exists to address.
+   =========================================================================== *)
+process
+  new cosign_sk: sskey;
+  out(net, spk(cosign_sk));
+  (
+      !CA(cosign_sk)
+    | !Predistribute(spk(cosign_sk))
+    | !ClientSubtreePath(spk(cosign_sk))
+    | !ClientCosignedPath(spk(cosign_sk))
+    | CRQC(cosign_sk, pq)          (* CONTROL: cosigner key is PQ *)
+  )

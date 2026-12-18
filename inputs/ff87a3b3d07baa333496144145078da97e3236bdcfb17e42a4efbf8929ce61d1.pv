@@ -1,0 +1,114 @@
+(* CONTROL ON THE CONTROL. ctl_tamarin_faithful.pv plus one line: the anchor publishes every
+   end-entity private key. Any adversary can now impersonate any server; there is nothing left to
+   protect.
+
+   The possession query is still TRUE.
+
+   That is the whole point of this file. A query whose conclusion event fires in the same step as
+   its premise cannot fail, and reporting its `true` as a result is the error this project has now
+   made twice. Round 17 caught it in pqonly_honestCA.pv and shipped it in ctl_tamarin_faithful.pv
+   in the same edit.
+ *)
+
+free net: channel.
+free c0: bitstring.   (* the one client identity *)
+free srvid: bitstring. (* the genuine server *)
+
+type cls.
+const classical, pq: cls.
+
+type sskey.
+type spkey.
+fun spk(sskey): spkey.
+fun sign(bitstring, sskey): bitstring.
+reduc forall m: bitstring, k: sskey; checksign(sign(m, k), spk(k)) = m.
+
+(* an anchor is identified by its public key; cls records its algorithm class *)
+fun cert(bitstring, spkey, cls): bitstring [data].   (* identity, EE key, class *)
+
+(* ---- client trust configuration: RESTRICTED, written only at setup ---- *)
+table trusts(bitstring, spkey, cls).   (* client id, anchor pk, anchor class *)
+
+(* ---- what the CA/anchor actually certified ---- *)
+table certified(spkey, bitstring, spkey).  (* anchor pk, identity, EE key *)
+
+event Completed(bitstring, bitstring, spkey, cls, spkey). (* + the ACCEPTED EE key *)
+event ConfiguredTrust(bitstring, spkey, cls).
+event Certified(spkey, bitstring, spkey).
+event ServerHolds(bitstring, spkey).   (* the genuine server owns this EE key *)
+event CRQCBroke(spkey).
+
+(* ===========================================================================
+   Q1  ANCHOR CONFINEMENT, with teeth: a client only ever completes against an
+       anchor that is in ITS OWN configuration. In the Tamarin model this could
+       not fail. Here it can.
+   =========================================================================== *)
+query c: bitstring, s: bitstring, a: spkey, k: cls, ee: spkey;
+  event(Completed(c, s, a, k, ee)) ==> event(ConfiguredTrust(c, a, k)).
+
+(* ===========================================================================
+   Q2  AUTHENTICITY: what the client accepts was really certified by that anchor
+       for that identity. Under a CRQC this must fail for classical anchors.
+   =========================================================================== *)
+(* STRENGTHENED TWICE: the key the client accepted must be one the GENUINE
+   SERVER HOLDS, not merely one the anchor was willing to certify. This is what
+   the paper's prose claims. *)
+query c: bitstring, s: bitstring, a: spkey, k: cls, ee: spkey;
+  event(Completed(c, s, a, k, ee)) ==> event(ServerHolds(s, ee)).
+
+(* ---- reachability controls: both classes must actually be exercised ---- *)
+query c: bitstring, s: bitstring, a: spkey, ee: spkey; event(Completed(c, s, a, pq, ee)).
+query c: bitstring, s: bitstring, a: spkey, ee: spkey; event(Completed(c, s, a, classical, ee)).
+
+(* ===========================================================================
+   PROCESSES
+   =========================================================================== *)
+
+(* an anchor certifies an end-entity key for an identity *)
+let Anchor(ask: sskey, k: cls) =
+  in(net, id: bitstring);                (* identity FREE, exactly as Provision_Credential *)
+  new ee_sk: sskey;                      (* Fr(~ske): the ANCHOR mints the key *)
+  event ServerHolds(id, spk(ee_sk));     (* !CredKey(id,..,~ske): id is the holder *)
+  out(net, ee_sk);                       (* TOTAL BREAK: every end-entity private key is public *)
+  event Certified(spk(ask), id, spk(ee_sk));
+  out(net, (id, spk(ee_sk), sign(cert(id, spk(ee_sk), k), ask))).
+
+(* the client. It advertises, the ADVERSARY supplies the response (network), and
+   the client checks the anchor against its OWN configuration before completing. *)
+let Client(c: bitstring) =
+  (* advertise: the adversary sees and may rewrite this *)
+  out(net, c);
+  in(net, (s: bitstring, ee: spkey, a: spkey, k: cls, sig: bitstring));
+  (* ANCHOR CONFINEMENT CHECK: is this anchor in my configuration? *)
+  get trusts(=c, =a, =k) in
+  (* chain check *)
+  if checksign(sig, a) = cert(s, ee, k) then
+  event Completed(c, s, a, k, ee).
+
+(* CRQC: leaks every CLASSICAL anchor key, never a PQ one *)
+let CRQC(ask: sskey, k: cls) =
+  if k = classical then
+  event CRQCBroke(spk(ask));
+  out(net, ask).
+
+(* ===========================================================================
+   MAIN. One client. Two anchors, one PQ and one classical. The client is
+   configured to trust BOTH, which is the migration-era case. A third anchor
+   exists that the client does NOT trust, so Q1 has something to fail on.
+   =========================================================================== *)
+process
+  new pq_ask: sskey;
+  new cl_ask: sskey;
+  new untrusted_ask: sskey;          (* exists, adversary-controlled, NOT configured *)
+  out(net, (spk(pq_ask), spk(cl_ask), spk(untrusted_ask)));
+  event ConfiguredTrust(c0, spk(pq_ask), pq);
+  insert trusts(c0, spk(pq_ask), pq);
+  (* PQ-ONLY: classical anchor NOT configured *)
+  out(net, untrusted_ask);           (* adversary owns the untrusted anchor outright *)
+  (
+      !Anchor(pq_ask, pq)
+    | !Anchor(cl_ask, classical)
+    | !Client(c0)
+    | CRQC(cl_ask, classical)
+    | CRQC(pq_ask, pq)               (* no-op: guard blocks it *)
+  )

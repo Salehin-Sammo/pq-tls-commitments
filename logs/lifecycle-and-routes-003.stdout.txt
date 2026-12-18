@@ -1,0 +1,708 @@
+theory MTCNegotiation
+
+begin
+
+// Function signature and definition of the equational theory E
+
+functions: fst/1, h/1, pair/2, pk/1, sign/2, snd/1, true/0, verify/3
+equations:
+    fst(<x.1, x.2>) = x.1,
+    snd(<x.1, x.2>) = x.2,
+    verify(sign(x.1, x.2), x.1, pk(x.2)) = true
+
+rule (modulo E) Setup_Sequence:
+   [ ] --[ SetupSeq( ) ]-> [ !Next( '1', '2' ), !Next( '2', '3' ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction setup_once:
+  "∀ #i #j. ((SetupSeq( ) @ #i) ∧ (SetupSeq( ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ #i #j. ((SetupSeq( ) @ #i) ∧ (SetupSeq( ) @ #j)) ⇒ (#i = #j)"
+  */
+
+rule (modulo E) Anchor_PQ:
+   [ Fr( ~ka ) ]
+  --[ AnchorUp( $A, 'pq' ), AnchorKey( $A, 'pq', ~ka ) ]->
+   [
+   !Anchor( $A, 'pq', ~ka ), !AnchorPk( $A, 'pq', pk(~ka) ), Out( pk(~ka) )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Anchor_Classical:
+   [ Fr( ~ka ) ]
+  --[ AnchorUp( $A, 'classical' ), AnchorKey( $A, 'classical', ~ka ) ]->
+   [
+   !Anchor( $A, 'classical', ~ka ), !AnchorPk( $A, 'classical', pk(~ka) ),
+   Out( pk(~ka) )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+restriction one_class_per_anchor:
+  "∀ A c1 c2 #i #j.
+    ((AnchorUp( A, c1 ) @ #i) ∧ (AnchorUp( A, c2 ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ A c1 c2 #i #j.
+    ((AnchorUp( A, c1 ) @ #i) ∧ (AnchorUp( A, c2 ) @ #j)) ⇒ (#i = #j)"
+  */
+
+rule (modulo E) CRQC_Break_Anchor:
+   [ !Anchor( $A, 'classical', ~ka ) ] --[ CRQC( $A ) ]-> [ Out( ~ka ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) CRQC_Break_EndEntity:
+   [ !CredKey( $S, $A, 'classical', ~ske ) ]
+  --[ CRQC( $S ) ]->
+   [ Out( ~ske ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Provision_Credential:
+   [ Fr( ~ske ), !Anchor( $A, cls, ~ka ) ]
+  --[ Provisioned( $S, $A, cls ), EEKey( $S, $A, cls, ~ske ) ]->
+   [
+   !CredKey( $S, $A, cls, ~ske ),
+   !Cred( $S, $A, cls, <'tbs', $S, pk(~ske), $A, cls>,
+          sign(<'tbs', $S, pk(~ske), $A, cls>, ~ka)
+   ),
+   Out( <pk(~ske), <'tbs', $S, pk(~ske), $A, cls>, 
+         sign(<'tbs', $S, pk(~ske), $A, cls>, ~ka)>
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+restriction provision_once:
+  "∀ S A c1 c2 #i #j.
+    ((Provisioned( S, A, c1 ) @ #i) ∧ (Provisioned( S, A, c2 ) @ #j)) ⇒
+    (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ S A c1 c2 #i #j.
+    ((Provisioned( S, A, c1 ) @ #i) ∧ (Provisioned( S, A, c2 ) @ #j)) ⇒
+    (#i = #j)"
+  */
+
+rule (modulo E) Client_Trust:
+   [ !AnchorPk( $A, cls, pka ) ]
+  --[ Trusts( $C, $A, cls ) ]->
+   [ !Trusted( $C, $A, cls, pka ) ]
+
+  /* has exactly the trivial AC variant */
+
+restriction equality:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ x y #i. (Eq( x, y ) @ #i) ⇒ (x = y)"
+  */
+
+restriction client_init_once:
+  "∀ C S #i #j.
+    ((ClientInit( C, S ) @ #i) ∧ (ClientInit( C, S ) @ #j)) ⇒ (#i = #j)"
+  // safety formula
+
+  /*
+  expanded formula:
+  "∀ C S #i #j.
+    ((ClientInit( C, S ) @ #i) ∧ (ClientInit( C, S ) @ #j)) ⇒ (#i = #j)"
+  */
+
+rule (modulo E) Client_Init_MTC:
+   [ ] --[ ClientInit( $C, $S ) ]-> [ St_Ready( $C, $S, '1' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Provision_MTC_Credential:
+   [ Fr( ~ske ), Fr( ~sib ), !Anchor( $CA, cls, ~kca ) ]
+  --[
+  Provisioned( $S, $CA, cls ), SubtreePublished( $CA ),
+  EEKey( $S, $CA, cls, ~ske )
+  ]->
+   [
+   !CredKey( $S, $CA, cls, ~ske ),
+   !MTCCred( $S, $CA, cls, <'tbs', $S, pk(~ske), $CA, cls>, ~sib,
+             sign(<'subtree', $CA, 
+                   h(<'node', h(<'leaf', 'tbs', $S, pk(~ske), $CA, cls>), ~sib>)>,
+                  ~kca)
+   ),
+   !Subtree( $CA, cls,
+             h(<'node', h(<'leaf', 'tbs', $S, pk(~ske), $CA, cls>), ~sib>)
+   ),
+   Out( <pk(~ske), ~sib, 'tbs', $S, pk(~ske), $CA, cls> )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Client_TrustSubtree:
+   [ !Subtree( $CA, cls, root ) ]
+  --[ Trusts( $C, $CA, cls ), TrustsSubtree( $C, $CA ) ]->
+   [ !TrustedSubtree( $C, $CA, cls, root ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Server_Respond_MTC:
+   [
+   In( <'CH', n, adv> ), !MTCCred( $S, $CA, cls, tbs, ~sib, cosig ),
+   !CredKey( $S, $CA, cls, ~ske )
+   ]
+  --[
+  ServerSelects( $S, adv, $CA, cls ), ServerRan( $S, n, $CA, cls ),
+  CredentialSent( $S, n, adv, $CA, cls, tbs, 'mtc', pk(~ske) )
+  ]->
+   [
+   Out( <'MTCCERT', tbs, ~sib, cosig> ),
+   Out( <'CV', sign(<'CV', $S, n, adv, $CA, cls, tbs, 'mtc'>, ~ske)> ),
+   Out( <'EE', $CA> )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Server_Respond_X509:
+   [
+   In( <'CH', n, adv> ), !Cred( $S, $A, cls, tbs, csig ),
+   !CredKey( $S, $A, cls, ~ske )
+   ]
+  --[
+  ServerSelects( $S, adv, $A, cls ), ServerRan( $S, n, $A, cls ),
+  CredentialSent( $S, n, adv, $A, cls, tbs, 'x509', pk(~ske) )
+  ]->
+   [
+   Out( <'CERT', tbs, csig> ),
+   Out( <'CV', sign(<'CV', $S, n, adv, $A, cls, tbs, 'x509'>, ~ske)> ),
+   Out( <'EE', $A> )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Client_Hello_MTC:
+   [ St_Ready( $C, $S, k ), Fr( ~n ), !Trusted( $C, $A, cls, pka ) ]
+  --[ Advertises( $C, $S, k, $A ) ]->
+   [ Out( <'CH', ~n, $A> ), St_Wait( $C, $S, k, ~n, $A ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) Client_Hello_Empty_MTC:
+   [ St_Ready( $C, $S, k ), Fr( ~n ) ]
+  --[ Advertises( $C, $S, k, 'empty' ) ]->
+   [ Out( <'CH', ~n, 'empty'> ), St_Wait( $C, $S, k, ~n, 'empty' ) ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) MTC_Cert_Cosigned:
+   [
+   St_Wait( $C, $S, k, ~n, adv ),
+   In( <'MTCCERT', <'tbs', $S, pkee, CA, cls>, sib, cosig> ),
+   !Trusted( $C, CA, cls, pkca )
+   ]
+  --[
+  Eq( verify(cosig,
+             <'subtree', CA, h(<'node', h(<'leaf', 'tbs', $S, pkee, CA, cls>), sib>)>,
+             pkca),
+      true
+  ),
+  GotCert( $C, $S, CA, cls )
+  ]->
+   [
+   St_Verify( $C, $S, k, ~n, adv, CA, cls, pkee, <'tbs', $S, pkee, CA, cls>,
+              'mtc', 'mtc-cosigned'
+   )
+   ]
+
+  /*
+  rule (modulo AC) MTC_Cert_Cosigned:
+     [
+     St_Wait( $C, $S, k, ~n, adv ),
+     In( <'MTCCERT', <'tbs', $S, pkee, CA, cls>, sib, cosig> ),
+     !Trusted( $C, CA, cls, pkca )
+     ]
+    --[ Eq( z, true ), GotCert( $C, $S, CA, cls ) ]->
+     [
+     St_Verify( $C, $S, k, ~n, adv, CA, cls, pkee, <'tbs', $S, pkee, CA, cls>,
+                'mtc', 'mtc-cosigned'
+     )
+     ]
+    variants (modulo AC)
+    1. $S    = $S.27
+       CA    = CA.29
+       cls   = cls.31
+       cosig = cosig.32
+       pkca  = pkca.34
+       pkee  = pkee.35
+       sib   = sib.36
+       z     = verify(cosig.32,
+                      <'subtree', CA.29, 
+                       h(<'node', h(<'leaf', 'tbs', $S.27, pkee.35, CA.29, cls.31>), sib.36>)>,
+                      pkca.34)
+    
+    2. $S    = $S.70
+       CA    = CA.72
+       cls   = cls.74
+       cosig = sign(<'subtree', CA.72, 
+                     h(<'node', h(<'leaf', 'tbs', $S.70, pkee.78, CA.72, cls.74>), sib.79>)>,
+                    x.137)
+       pkca  = pk(x.137)
+       pkee  = pkee.78
+       sib   = sib.79
+       z     = true
+  */
+
+rule (modulo E) MTC_Cert_TrustedSubtree:
+   [
+   St_Wait( $C, $S, k, ~n, adv ),
+   In( <'MTCCERT', <'tbs', $S, pkee, CA, cls>, sib, cosig> ),
+   !TrustedSubtree( $C, CA, cls, root )
+   ]
+  --[
+  Eq( h(<'node', h(<'leaf', 'tbs', $S, pkee, CA, cls>), sib>), root ),
+  GotCert( $C, $S, CA, cls )
+  ]->
+   [
+   St_Verify( $C, $S, k, ~n, adv, CA, cls, pkee, <'tbs', $S, pkee, CA, cls>,
+              'mtc', 'mtc-subtree'
+   )
+   ]
+
+  /* has exactly the trivial AC variant */
+
+rule (modulo E) MTC_Cert_X509:
+   [
+   St_Wait( $C, $S, k, ~n, adv ),
+   In( <'CERT', <'tbs', $S, pkee, A, cls>, csig> ),
+   !Trusted( $C, A, cls, pka )
+   ]
+  --[
+  Eq( verify(csig, <'tbs', $S, pkee, A, cls>, pka), true ),
+  GotCert( $C, $S, A, cls )
+  ]->
+   [
+   St_Verify( $C, $S, k, ~n, adv, A, cls, pkee, <'tbs', $S, pkee, A, cls>,
+              'x509', 'x509'
+   )
+   ]
+
+  /*
+  rule (modulo AC) MTC_Cert_X509:
+     [
+     St_Wait( $C, $S, k, ~n, adv ),
+     In( <'CERT', <'tbs', $S, pkee, A, cls>, csig> ),
+     !Trusted( $C, A, cls, pka )
+     ]
+    --[ Eq( z, true ), GotCert( $C, $S, A, cls ) ]->
+     [
+     St_Verify( $C, $S, k, ~n, adv, A, cls, pkee, <'tbs', $S, pkee, A, cls>,
+                'x509', 'x509'
+     )
+     ]
+    variants (modulo AC)
+    1. $S    = $S.24
+       A     = A.26
+       cls   = cls.28
+       csig  = csig.29
+       pka   = pka.31
+       pkee  = pkee.32
+       z     = verify(csig.29, <'tbs', $S.24, pkee.32, A.26, cls.28>, pka.31)
+    
+    2. $S    = $S.48
+       A     = A.50
+       cls   = cls.52
+       csig  = sign(<'tbs', $S.48, pkee.56, A.50, cls.52>, x.93)
+       pka   = pk(x.93)
+       pkee  = pkee.56
+       z     = true
+  */
+
+rule (modulo E) MTC_CV:
+   [
+   St_Verify( $C, $S, k, ~n, adv, A, cls, pkee, tbs, fam, mode ),
+   In( <'CV', sig> ), !Next( k, k2 )
+   ]
+  --[
+  Eq( verify(sig, <'CV', $S, ~n, adv, A, cls, tbs, fam>, pkee), true ),
+  Completed( $C, $S ), Accepted( $C, $S, A, cls, mode ),
+  AcceptedN( $C, $S, ~n, A, cls ),
+  CredentialAccepted( $C, $S, ~n, adv, A, cls, tbs, fam, pkee )
+  ]->
+   [ St_Ready( $C, $S, k2 ) ]
+
+  // loop breaker: [0]
+  /*
+  rule (modulo AC) MTC_CV:
+     [
+     St_Verify( $C, $S, k, ~n, adv, A, cls, pkee, tbs, fam, mode ),
+     In( <'CV', sig> ), !Next( k, k2 )
+     ]
+    --[
+    Eq( z, true ), Completed( $C, $S ), Accepted( $C, $S, A, cls, mode ),
+    AcceptedN( $C, $S, ~n, A, cls ),
+    CredentialAccepted( $C, $S, ~n, adv, A, cls, tbs, fam, pkee )
+    ]->
+     [ St_Ready( $C, $S, k2 ) ]
+    variants (modulo AC)
+    1. $S    = $S.17
+       ~n    = ~n.18
+       A     = A.19
+       adv   = adv.20
+       cls   = cls.21
+       fam   = fam.22
+       pkee  = pkee.26
+       sig   = sig.27
+       tbs   = tbs.28
+       z     = verify(sig.27,
+                      <'CV', $S.17, ~n.18, adv.20, A.19, cls.21, tbs.28, fam.22>, pkee.26)
+    
+    2. $S    = $S.27
+       ~n    = ~n.28
+       A     = A.29
+       adv   = adv.30
+       cls   = cls.31
+       fam   = fam.32
+       pkee  = pk(x.50)
+       sig   = sign(<'CV', $S.27, ~n.28, adv.30, A.29, cls.31, tbs.38, fam.32>,
+                    x.50)
+       tbs   = tbs.38
+       z     = true
+    // loop breaker: [0]
+  */
+
+rule (modulo E) MTC_Retry:
+   [
+   St_Wait( $C, $S, k, ~n, adv ), In( <'EE', A2> ),
+   !Trusted( $C, A2, cls2, pk2 ), !Next( k, k2 ), Fr( ~n2 )
+   ]
+  --[ Retried( $C, $S, adv, A2 ), Advertises( $C, $S, k2, A2 ) ]->
+   [ Out( <'CH', ~n2, A2> ), St_Wait( $C, $S, k2, ~n2, A2 ) ]
+
+  // loop breaker: [0]
+  /* has exactly the trivial AC variant */
+
+lemma control_pq_handshake_reachable:
+  exists-trace "∃ C S A mode #k. Accepted( C, S, A, 'pq', mode ) @ #k"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S A mode #k. (Accepted( C, S, A, 'pq', mode ) @ #k)"
+*/
+by sorry
+
+lemma control_crqc_enables_classical:
+  exists-trace
+  "∃ C S A mode #i #k.
+    ((CRQC( A ) @ #i) ∧ (Accepted( C, S, A, 'classical', mode ) @ #k)) ∧
+    (#i < #k)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S A mode #i #k.
+  (CRQC( A ) @ #i) ∧ (Accepted( C, S, A, 'classical', mode ) @ #k)
+ ∧
+  #i < #k"
+*/
+by sorry
+
+lemma pq_anchor_key_secret [reuse]:
+  all-traces
+  "∀ A k #i. (AnchorKey( A, 'pq', k ) @ #i) ⇒ (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ A k #i. (AnchorKey( A, 'pq', k ) @ #i) ∧ ∃ #j. (K( k ) @ #j)"
+*/
+by sorry
+
+lemma pq_ee_key_secret [reuse]:
+  all-traces
+  "∀ S A k #i. (EEKey( S, A, 'pq', k ) @ #i) ⇒ (¬(∃ #j. K( k ) @ #j))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ S A k #i. (EEKey( S, A, 'pq', k ) @ #i) ∧ ∃ #j. (K( k ) @ #j)"
+*/
+by sorry
+
+lemma pq_paths_are_authentic:
+  all-traces
+  "∀ C S A mode #k.
+    (Accepted( C, S, A, 'pq', mode ) @ #k) ⇒
+    (∃ #j. (Provisioned( S, A, 'pq' ) @ #j) ∧ (#j < #k))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C S A mode #k.
+  (Accepted( C, S, A, 'pq', mode ) @ #k)
+ ∧
+  ∀ #j. (Provisioned( S, A, 'pq' ) @ #j) ⇒ ¬(#j < #k)"
+*/
+by sorry
+
+lemma anchor_confinement:
+  all-traces
+  "∀ C S A cls mode #k.
+    (Accepted( C, S, A, cls, mode ) @ #k) ⇒
+    (∃ #j. (Trusts( C, A, cls ) @ #j) ∧ (#j < #k))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C S A cls mode #k.
+  (Accepted( C, S, A, cls, mode ) @ #k)
+ ∧
+  ∀ #j. (Trusts( C, A, cls ) @ #j) ⇒ ¬(#j < #k)"
+*/
+by sorry
+
+lemma relative_downgrade_resistance:
+  all-traces
+  "∀ C S A mode #k.
+    (Accepted( C, S, A, 'classical', mode ) @ #k) ⇒
+    (∃ #j. (Trusts( C, A, 'classical' ) @ #j) ∧ (#j < #k))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C S A mode #k.
+  (Accepted( C, S, A, 'classical', mode ) @ #k)
+ ∧
+  ∀ #j. (Trusts( C, A, 'classical' ) @ #j) ⇒ ¬(#j < #k)"
+*/
+by sorry
+
+lemma mtc_subtree_authentic_under_crqc:
+  all-traces
+  "∀ C S A cls #k.
+    (Accepted( C, S, A, cls, 'mtc-subtree' ) @ #k) ⇒
+    (∃ #j. (Provisioned( S, A, cls ) @ #j) ∧ (#j < #k))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C S A cls #k.
+  (Accepted( C, S, A, cls, 'mtc-subtree' ) @ #k)
+ ∧
+  ∀ #j. (Provisioned( S, A, cls ) @ #j) ⇒ ¬(#j < #k)"
+*/
+by sorry
+
+lemma control_mtc_subtree_reachable:
+  exists-trace
+  "∃ C S A cls #k. Accepted( C, S, A, cls, 'mtc-subtree' ) @ #k"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S A cls #k. (Accepted( C, S, A, cls, 'mtc-subtree' ) @ #k)"
+*/
+by sorry
+
+lemma control_mtc_subtree_used_with_broken_cosigner:
+  exists-trace
+  "∃ C S A #i #k.
+    ((CRQC( A ) @ #i) ∧
+     (Accepted( C, S, A, 'classical', 'mtc-subtree' ) @ #k)) ∧
+    (#i < #k)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S A #i #k.
+  (CRQC( A ) @ #i) ∧ (Accepted( C, S, A, 'classical', 'mtc-subtree' ) @ #k)
+ ∧
+  #i < #k"
+*/
+by sorry
+
+lemma control_mtc_cosigned_reachable:
+  exists-trace
+  "∃ C S A cls #k. Accepted( C, S, A, cls, 'mtc-cosigned' ) @ #k"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S A cls #k. (Accepted( C, S, A, cls, 'mtc-cosigned' ) @ #k)"
+*/
+by sorry
+
+lemma control_retry_steers_elsewhere:
+  exists-trace
+  "∃ C S A1 A2 #k. (Retried( C, S, A1, A2 ) @ #k) ∧ (¬(A1 = A2))"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S A1 A2 #k. (Retried( C, S, A1, A2 ) @ #k) ∧ ¬(A1 = A2)"
+*/
+by sorry
+
+lemma boundary_no_cross_connection_protection:
+  exists-trace
+  "∃ C S A1 A2 m1 m2 #i #k.
+    ((Accepted( C, S, A1, 'pq', m1 ) @ #i) ∧
+     (Accepted( C, S, A2, 'classical', m2 ) @ #k)) ∧
+    (#i < #k)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S A1 A2 m1 m2 #i #k.
+  (Accepted( C, S, A1, 'pq', m1 ) @ #i) ∧
+  (Accepted( C, S, A2, 'classical', m2 ) @ #k)
+ ∧
+  #i < #k"
+*/
+by sorry
+
+lemma pop_inj_agreement_pq:
+  all-traces
+  "∀ C S n A #k.
+    (AcceptedN( C, S, n, A, 'pq' ) @ #k) ⇒
+    ((∃ #j. (ServerRan( S, n, A, 'pq' ) @ #j) ∧ (#j < #k)) ∧
+     (∀ C2 A2 #k2. (AcceptedN( C2, S, n, A2, 'pq' ) @ #k2) ⇒ (#k2 = #k)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C S n A #k.
+  (AcceptedN( C, S, n, A, 'pq' ) @ #k)
+ ∧
+  ((∀ #j. (ServerRan( S, n, A, 'pq' ) @ #j) ⇒ ¬(#j < #k)) ∨
+   (∃ C2 A2 #k2. (AcceptedN( C2, S, n, A2, 'pq' ) @ #k2) ∧ ¬(#k2 = #k)))"
+*/
+by sorry
+
+lemma pop_noninj_agreement_pq:
+  all-traces
+  "∀ C S n A #k.
+    (AcceptedN( C, S, n, A, 'pq' ) @ #k) ⇒
+    (∃ #j. (ServerRan( S, n, A, 'pq' ) @ #j) ∧ (#j < #k))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C S n A #k.
+  (AcceptedN( C, S, n, A, 'pq' ) @ #k)
+ ∧
+  ∀ #j. (ServerRan( S, n, A, 'pq' ) @ #j) ⇒ ¬(#j < #k)"
+*/
+by sorry
+
+lemma control_acceptedN_pq_reachable:
+  exists-trace "∃ C S n A #k. AcceptedN( C, S, n, A, 'pq' ) @ #k"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S n A #k. (AcceptedN( C, S, n, A, 'pq' ) @ #k)"
+*/
+by sorry
+
+lemma control_serverran_pq_reachable:
+  exists-trace "∃ S n A #j. ServerRan( S, n, A, 'pq' ) @ #j"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ S n A #j. (ServerRan( S, n, A, 'pq' ) @ #j)"
+*/
+by sorry
+
+lemma credential_agreement_pq:
+  all-traces
+  "∀ C S n adv A tbs fam pkee #i.
+    (CredentialAccepted( C, S, n, adv, A, 'pq', tbs, fam, pkee ) @ #i) ⇒
+    ((∃ #j.
+       (CredentialSent( S, n, adv, A, 'pq', tbs, fam, pkee ) @ #j) ∧
+       (#j < #i)) ∧
+     (∀ C2 S2 adv2 A2 cls2 tbs2 fam2 pkee2 #i2.
+       (CredentialAccepted( C2, S2, n, adv2, A2, cls2, tbs2, fam2, pkee2
+        ) @ #i2) ⇒
+       (#i2 = #i)))"
+/*
+guarded formula characterizing all counter-examples:
+"∃ C S n adv A tbs fam pkee #i.
+  (CredentialAccepted( C, S, n, adv, A, 'pq', tbs, fam, pkee ) @ #i)
+ ∧
+  ((∀ #j.
+     (CredentialSent( S, n, adv, A, 'pq', tbs, fam, pkee ) @ #j)
+    ⇒
+     ¬(#j < #i)) ∨
+   (∃ C2 S2 adv2 A2 cls2 tbs2 fam2 pkee2 #i2.
+     (CredentialAccepted( C2, S2, n, adv2, A2, cls2, tbs2, fam2, pkee2
+      ) @ #i2)
+    ∧
+     ¬(#i2 = #i)))"
+*/
+by sorry
+
+lemma credential_acceptance_reachable:
+  exists-trace
+  "∃ C S n adv A tbs fam pkee #i.
+    CredentialAccepted( C, S, n, adv, A, 'pq', tbs, fam, pkee ) @ #i"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S n adv A tbs fam pkee #i.
+  (CredentialAccepted( C, S, n, adv, A, 'pq', tbs, fam, pkee ) @ #i)"
+*/
+by sorry
+
+lemma pq_x509_fallback_acceptance_reachable:
+  exists-trace
+  "∃ C S n adv A tbs pkee #i.
+    (Accepted( C, S, A, 'pq', 'x509' ) @ #i) ∧
+    (CredentialAccepted( C, S, n, adv, A, 'pq', tbs, 'x509', pkee ) @ #i)"
+/*
+guarded formula characterizing all satisfying traces:
+"∃ C S n adv A tbs pkee #i.
+  (Accepted( C, S, A, 'pq', 'x509' ) @ #i) ∧
+  (CredentialAccepted( C, S, n, adv, A, 'pq', tbs, 'x509', pkee ) @ #i)"
+*/
+simplify
+solve( !Next( k, k2 ) ▶₂ #i )
+  case Setup_Sequence_case_1
+  solve( St_Verify( $C, $S, '1', ~n, adv, A, 'pq', pk(x), tbs, 'x509',
+                    'x509'
+         ) ▶₀ #i )
+    case MTC_Cert_X509_case_1
+    solve( !KU( sign(<'CV', $S, ~n, $A, $A.1, 'pq', 
+                      <'tbs', $S, pk(x), $A.1, 'pq'>, 'x509'>,
+                     x)
+           ) @ #vk.2 )
+      case Server_Respond_X509
+      solve( !KU( ~n ) @ #vk.19 )
+        case Client_Hello_MTC
+        solve( !KU( sign(<'tbs', $S, pk(~ske), $A.1, 'pq'>, ~ka) ) @ #vk.16 )
+          case Provision_Credential
+          solve( !KU( pk(~ske) ) @ #vk.15 )
+            case Provision_Credential_case_1
+            SOLVED // trace found
+          qed
+        qed
+      qed
+    qed
+  qed
+qed
+
+/* All wellformedness checks were successful. */
+
+/*
+Generated from:
+Tamarin version 1.12.0
+Maude version 3.5.1
+Git revision: UNKNOWN, branch: UNKNOWN
+Compiled at: 2026-03-08 09:49:47.765662 UTC
+*/
+
+end
+
+==============================================================================
+summary of summaries:
+
+analyzed: pq_x509_fallback_acceptance_reachable.spthy
+
+  processing time: 2.67s
+  
+  control_pq_handshake_reachable (exists-trace): analysis incomplete (1 steps)
+  control_crqc_enables_classical (exists-trace): analysis incomplete (1 steps)
+  pq_anchor_key_secret (all-traces): analysis incomplete (1 steps)
+  pq_ee_key_secret (all-traces): analysis incomplete (1 steps)
+  pq_paths_are_authentic (all-traces): analysis incomplete (1 steps)
+  anchor_confinement (all-traces): analysis incomplete (1 steps)
+  relative_downgrade_resistance (all-traces): analysis incomplete (1 steps)
+  mtc_subtree_authentic_under_crqc (all-traces): analysis incomplete (1 steps)
+  control_mtc_subtree_reachable (exists-trace): analysis incomplete (1 steps)
+  control_mtc_subtree_used_with_broken_cosigner (exists-trace): analysis incomplete (1 steps)
+  control_mtc_cosigned_reachable (exists-trace): analysis incomplete (1 steps)
+  control_retry_steers_elsewhere (exists-trace): analysis incomplete (1 steps)
+  boundary_no_cross_connection_protection (exists-trace): analysis incomplete (1 steps)
+  pop_inj_agreement_pq (all-traces): analysis incomplete (1 steps)
+  pop_noninj_agreement_pq (all-traces): analysis incomplete (1 steps)
+  control_acceptedN_pq_reachable (exists-trace): analysis incomplete (1 steps)
+  control_serverran_pq_reachable (exists-trace): analysis incomplete (1 steps)
+  credential_agreement_pq (all-traces): analysis incomplete (1 steps)
+  credential_acceptance_reachable (exists-trace): analysis incomplete (1 steps)
+  pq_x509_fallback_acceptance_reachable (exists-trace): verified (8 steps)
+
+==============================================================================

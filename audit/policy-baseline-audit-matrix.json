@@ -1,0 +1,178 @@
+[
+  {
+    "rule": "P1_ValidateChain",
+    "guard": "Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": null,
+    "status": "MUTATION_INCONCLUSIVE",
+    "tool_status": "TIMEOUT"
+  },
+  {
+    "rule": "P1_CV_PQ",
+    "guard": "Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, commit>, pkee), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "P2_ValidateChain",
+    "guard": "Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": null,
+    "status": "MUTATION_INCONCLUSIVE",
+    "tool_status": "TIMEOUT"
+  },
+  {
+    "rule": "P2_CV_PQ_Withdraw",
+    "guard": "Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, 'zero'>, pkee), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "FALSIFIED",
+    "status": "KILLED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "P2_CV_PQ_Keep",
+    "guard": "Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, 'nonzero'>, pkee), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "P2_ValidateChain_Auth",
+    "guard": "Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "FALSIFIED",
+    "mutation": null,
+    "status": "UNREACHABLE_RULE",
+    "tool_status": null
+  },
+  {
+    "rule": "P2_CV_PQ_Withdraw_Auth",
+    "guard": "Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, 'zero'>, pkee), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "FALSIFIED",
+    "mutation": null,
+    "status": "UNREACHABLE_RULE",
+    "tool_status": null
+  },
+  {
+    "rule": "P0_ValidateChain",
+    "guard": "Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "P0_CV_Classical",
+    "guard": "Eq(verify(sig, <'CV', $S, ~n, A, 'classical', pkee, csig, cm>, pkee), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "P0_CV_PQ",
+    "guard": "Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, cm>, pkee), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "PX_ValidateChain",
+    "guard": "Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "PX_CV_Classical_Unenforced",
+    "guard": "Eq(verify(sig, <'CV', $S, ~n, A, 'classical', pkee, csig, cm>, pkee), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "FALSIFIED",
+    "mutation": null,
+    "status": "UNREACHABLE_RULE",
+    "tool_status": null
+  },
+  {
+    "rule": "PX_CV_PQ_Enforced",
+    "guard": "Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, cm>, pkee), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "P3_ValidateChain",
+    "guard": "Eq(verify(csig, <'tbs', $S, pkee, cls>, pka), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "P3_CV_Classical",
+    "guard": "Eq(verify(sig, <'CV', $S, ~n, A, 'classical', pkee, csig, cm>, pkee), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  },
+  {
+    "rule": "P3_CV_PQ",
+    "guard": "Eq(verify(sig, <'CV', $S, ~n, A, 'pq', pkee, csig, cm>, pkee), true)",
+    "lemma": "commitment_binds_agreement",
+    "flags": [],
+    "baseline": "VERIFIED",
+    "reachability": "VERIFIED",
+    "mutation": "VERIFIED",
+    "status": "SURVIVED",
+    "tool_status": "OK"
+  }
+]
